@@ -4,6 +4,7 @@
   --primary-dark: #1d4ed8;
   --text: #111827;
   --muted: #6b7280;
+  --dark: #1f2937;
   --border: #e5e7eb;
   --card-bg: #ffffff;
   --success: #16a34a;
@@ -433,6 +434,9 @@ textarea {
 .status-pill.en-vente { background: var(--primary); }
 .status-pill.confirme { background: var(--success); }
 .status-pill.complet { background: var(--danger); }
+.status-pill.publie { background: var(--primary); }
+.status-pill.brouillon { background: var(--muted); }
+.status-pill.cloture { background: var(--dark); }
 
 @media (max-width: 900px) {
   .dialog {

@@ -1,6 +1,6 @@
 # EventGo — Le goût du voyage partagé
 
-Projet front-end statique publié sur Vercel pour présenter le concept EventGo et prototyper les parcours client et admin décrits dans le brief produit.
+Projet front-end HTML/JS déployé sur Vercel, entièrement connecté à Supabase pour gérer en direct les évènements, les pré-inscriptions et l’espace d’administration décrits dans le brief produit.
 
 ## Structure du projet
 
@@ -8,48 +8,64 @@ Projet front-end statique publié sur Vercel pour présenter le concept EventGo 
 EventGo/
 ├── public/
 │   ├── index.html          # Catalogue public avec filtres et modal de pré-inscription
-│   ├── admin.html          # Back-office simulé (login factice, dashboard, exports)
+│   ├── admin.html          # Back-office connecté (auth Supabase, dashboard, exports)
 │   └── assets/
 │       ├── css/styles.css  # Design system minimal inspiré du brief (cards, boutons, tableaux)
 │       └── js/
-│           ├── data.js     # Jeux de données de démonstration + paramètres par défaut
-│           ├── main.js     # Logique côté client (filtres, modal, calculs de prix, stockage local)
-│           └── admin.js    # Logique du back-office (CRUD en localStorage, exports CSV)
+│           ├── supabaseClient.js # Client Supabase mutualisé (createClient via CDN)
+│           ├── settings.js       # Paramètres statiques (deadline, contact, clé Stripe publique)
+│           ├── main.js           # Logique catalogue : filtres, modal, calculs de prix, appels Supabase
+│           └── admin.js          # Back-office connecté : Auth Supabase, CRUD complet, exports CSV
 ├── notice.md               # Synthèse des fonctionnalités et TODO restants
 ├── README.md               # Ce document
 └── vercel.json             # Configuration Vercel (build désactivé, redirection /admin)
 ```
 
-Aucune dépendance NPM : le site est prêt à être déployé tel quel sur Vercel (framework « Static HTML »).
+Toujours aucune dépendance NPM : tout est piloté côté navigateur avec des modules ES importés depuis `esm.sh`. Le projet se déploie en mode « Static HTML » sur Vercel.
 
 ## Fonctionnalités couvertes
 
 ### Côté client
 
-- Grille d’évènements avec filtres (recherche, catégorie, transport, date minimale)
-- Carte évènement : image, ville, date, min/max, pré-inscrits, barre de progression et places restantes
-- Modal de pré-inscription avec sélection du plan (billet, transport, pack), transports, points de ramassage, add-ons
-- Calcul du prix estimé par personne et du total, consentement obligatoire, stockage local de la pré-inscription
-- Widget hCaptcha intégré avant soumission pour bloquer les robots (token conservé avec la pré-inscription)
-- Message de succès simulant l’envoi d’un mail de confirmation différée
+- Chargement des évènements Supabase (`events` + `event_transports`, `pickup_points`, `event_addons`).
+- Filtres instantanés (recherche, catégorie, transport, date minimale) appliqués sur les données chargées.
+- Cartes affichant image, ville, date, min/max, progression vers le seuil et places restantes calculées avec les pré-inscriptions Supabase.
+- Modal de pré-inscription (plan, transport, ramassage, add-ons) avec calcul automatique du prix estimé.
+- Contrôle hCaptcha obligatoire avant soumission (token vérifié côté client, en attente de validation serveur).
+- Enregistrement des pré-inscriptions directement dans la table `pre_registrations` (statut `pending`).
 
 ### Côté admin
 
-- Authentification factice (`admin@eventgo.fr` / `eventgo2024`) sauvegardée dans le navigateur
-- Tableau de bord avec KPIs : min/max, progression du seuil, statut (en vente / confirmé / complet)
-- CRUD d’évènements en localStorage (création, édition, duplication, suppression)
-- Liste des pré-inscriptions synchronisée avec le front public (localStorage partagé)
-- Mise à jour du statut des pré-inscriptions (pending, invited_to_pay, paid, cancelled)
-- Export CSV téléchargeable en un clic
-- Paramètres informatifs (deadline paiement, contact, accès Stripe)
+- Authentification réelle via Supabase Auth (email / mot de passe). Créez votre compte admin dans Supabase pour accéder à l’interface.
+- Dashboard alimenté par Supabase : progression min/max, statut (brouillon, publié, confirmé, clôturé) et bouton « Seuil atteint ».
+- Formulaire complet d’édition / création d’évènements (base, statut, image) + gestion des transports, pick-up et add-ons.
+- Actions rapides : publier, clore, dupliquer (en copiant les relations) et supprimer un évènement.
+- Tableau des pré-inscriptions Supabase avec mise à jour du statut (pending, invited_to_pay, paid, cancelled) et export CSV côté client.
+- Bouton « Seuil atteint » qui bascule l’évènement en `confirmed` et fait passer toutes les pré-inscriptions `pending` en `invited_to_pay`.
+
+## Paramétrage Supabase
+
+Le client Supabase (`supabaseClient.js`) est initialisé avec l’URL et la clé anonyme fournie :
+
+```
+URL : https://urltmkpwuqzwgngtuqvl.supabase.co
+Anon : eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+Pour l’environnement de production, définissez vos propres variables (via un proxy Vercel si nécessaire) et adaptez le fichier si vous changez d’instance Supabase.
+
+### RLS et comptes admin
+
+- Créez vos utilisateurs admin directement dans Supabase Auth (email / mot de passe).
+- Les politiques RLS doivent autoriser les profils admin à lire/écrire sur `events`, `event_transports`, `pickup_points`, `event_addons`, `pre_registrations`.
+- Les utilisateurs publics (non authentifiés) doivent avoir une policy `insert` restreinte pour `pre_registrations` (validation sur l’email / captcha côté serveur à prévoir).
 
 ## Limitations connues
 
-- **Pas de backend** : toutes les données sont conservées dans `localStorage` pour démonstration uniquement.
-- **Stripe & emails non intégrés** : l’envoi des liens de paiement et des emails doit être géré par un backend sécurisé.
-- **Captcha non vérifié côté serveur** : le widget hCaptcha collecte bien un token mais nécessite encore la route `siteverify` pour valider la réponse.
-- **Sécurité limitée** : les identifiants admin sont publics et ne doivent pas être utilisés en production.
-- **RLS Supabase non implémenté** : nécessite un service backend pour respecter la conformité RGPD et les règles métier.
+- **Vérification hCaptcha côté serveur manquante** : ajouter l’appel `https://hcaptcha.com/siteverify` avec la clé secrète avant insertion définitive.
+- **Stripe & emails toujours non intégrés** : la logique `confirm-threshold` ne génère pas encore de PaymentIntent ni d’emails.
+- **Absence de validations serveur** : le front effectue les vérifications de base, mais il reste à sécuriser les endpoints Supabase (Zod/Valibot côté API ou Postgres CHECK).
+- **Pas de verrouillage automatique `maxSeats`** : l’agrégation est calculée côté client ; prévoir une fonction SQL / trigger pour bloquer les dépassements lors des paiements.
 
 ## Déploiement sur Vercel
 
@@ -59,12 +75,14 @@ Aucune dépendance NPM : le site est prêt à être déployé tel quel sur Verce
 
 ## Étapes suivantes pour passer en production
 
-- Brancher une base de données (Supabase) avec politiques RLS pour stocker évènements et pré-inscriptions.
-- Construire une API sécurisée (Supabase Functions, Next.js ou autre) pour gérer validations, emails et Stripe.
-- Remplacer la simulation `localStorage` par des appels API et brancher la vérification serveur hCaptcha (`/siteverify`).
-- Brancher Resend/SMTP pour les notifications client et staff.
-- Refonte complète de l’authentification admin (Supabase Auth ou équivalent) avec rôles et audit logs.
-- Implémenter les webhooks Stripe et la gestion des quotas `maxSeats` en temps réel.
+- Déployer une API (Next.js, Supabase Functions ou autre) qui :
+  - vérifie hCaptcha côté serveur,
+  - recalcule le montant Stripe,
+  - envoie les emails transactionnels via Resend/SMTP.
+- Renforcer les politiques RLS pour séparer clients, admins et éventuels opérateurs à droits restreints.
+- Connecter Stripe (Checkout/Payment Links) + webhook pour basculer automatiquement les statuts en `paid`.
+- Mettre en place un système de logs/audit (Sentry, table `audit_logs`) pour tracer les actions back-office.
+- Ajouter les KPI avancés (CA estimé vs payé, taux de conversion) et les exports filtrés par statut.
 
 ## Licence
 

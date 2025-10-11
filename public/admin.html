@@ -53,8 +53,8 @@
         </nav>
 
         <section data-tab-panel="dashboard">
-          <div class="alert warning">
-            Simulation locale — les données sont stockées dans votre navigateur pour démonstration.
+          <div class="alert success">
+            Connecté à Supabase : les évènements et pré-inscriptions sont chargés en temps réel.
           </div>
           <table class="table">
             <thead>
@@ -76,6 +76,7 @@
         <section data-tab-panel="events" hidden>
           <h3>Créer / éditer un évènement</h3>
           <form id="event-form" class="form-grid">
+            <h4 id="event-form-legend" style="grid-column: 1 / -1;">Créer un nouvel évènement</h4>
             <label>
               Titre
               <input type="text" name="title" required />
@@ -97,6 +98,15 @@
               </select>
             </label>
             <label>
+              Statut
+              <select name="status">
+                <option value="draft">Brouillon</option>
+                <option value="published">Publié</option>
+                <option value="confirmed">Confirmé</option>
+                <option value="closed">Clôturé</option>
+              </select>
+            </label>
+            <label>
               Min. à atteindre
               <input type="number" name="minToConfirm" min="1" value="20" />
             </label>
@@ -109,10 +119,30 @@
               <input type="number" name="basePrice" min="0" value="0" />
             </label>
             <label>
+              URL de l’image
+              <input type="url" name="imageUrl" placeholder="https://…" />
+            </label>
+            <label style="grid-column: 1 / -1;">
               Description
               <textarea name="description" placeholder="Détaillez l’expérience proposée"></textarea>
             </label>
-            <button type="submit" class="button">Enregistrer</button>
+            <label style="grid-column: 1 / -1;">
+              Options transport (une par ligne : <code>key|label|prix</code>)
+              <textarea name="transports" placeholder="bus|Bus EventGo|22&#10;train|TGV Inoui|65"></textarea>
+            </label>
+            <label style="grid-column: 1 / -1;">
+              Points de ramassage (une par ligne : <code>key|label</code>)
+              <textarea name="pickups" placeholder="quinconces|Quinconces&#10;gare|Gare St-Jean"></textarea>
+            </label>
+            <label style="grid-column: 1 / -1;">
+              Add-ons (une par ligne : <code>key|label|prix</code>)
+              <textarea name="addons" placeholder="vip|Salon VIP|45"></textarea>
+            </label>
+            <div id="event-form-feedback" class="form-feedback" style="grid-column: 1 / -1;"></div>
+            <div style="display:flex; gap:0.75rem; grid-column: 1 / -1;">
+              <button type="submit" class="button">Enregistrer</button>
+              <button type="button" id="event-form-reset" class="button secondary">Réinitialiser</button>
+            </div>
           </form>
 
           <h3>Vos évènements</h3>
@@ -161,11 +191,11 @@
     </main>
 
     <footer>
-      <div class="container footer-grid">
-        <div>
-          <h3>EventGo</h3>
-          <p>Back-office expérimental. Les données saisies sont uniquement stockées dans ce navigateur.</p>
-        </div>
+        <div class="container footer-grid">
+          <div>
+            <h3>EventGo</h3>
+            <p>Back-office connecté. Les données affichées proviennent directement de Supabase.</p>
+          </div>
         <div>
           <h4>Support</h4>
           <p><a href="mailto:support@eventgo.fr">support@eventgo.fr</a></p>
