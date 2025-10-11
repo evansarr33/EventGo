@@ -1,3 +1,4 @@
+import './site.js';
 import { supabase } from './supabaseClient.js';
 
 const state = {
@@ -10,7 +11,8 @@ const state = {
   },
   selectedEvent: null,
   loading: true,
-  error: null
+  error: null,
+  deepLinkId: null
 };
 
 function formatDate(date, options = {}) {
@@ -231,6 +233,13 @@ async function fetchEvents() {
   }));
 
   state.loading = false;
+  if (state.deepLinkId) {
+    const targetEvent = state.events.find((event) => event.id === state.deepLinkId);
+    if (targetEvent) {
+      showDialog(targetEvent);
+      state.deepLinkId = null;
+    }
+  }
   renderEvents();
   computeHeroStats(state.events);
 }
@@ -654,7 +663,11 @@ async function handleSubmit(event) {
     status: 'pending'
   };
 
-  const { error } = await supabase.from('pre_registrations').insert(payload);
+  const { data: inserted, error } = await supabase
+    .from('pre_registrations')
+    .insert(payload)
+    .select()
+    .single();
 
   submitButton.disabled = false;
   submitButton.textContent = 'Valider la pré-inscription';
@@ -667,8 +680,14 @@ async function handleSubmit(event) {
   }
 
   feedback.className = 'alert success';
-  feedback.textContent =
-    'Pré-inscription enregistrée ! Nous vous contactons par email dès que le minimum est atteint pour finaliser le paiement.';
+  if (inserted?.id) {
+    const reference = inserted.id;
+    feedback.innerHTML =
+      `<strong>Pré-inscription enregistrée !</strong><br />Référence dossier : <code>${reference}</code><br />Conservez cette référence pour consulter votre suivi et partager le lien de paiement lorsqu’il sera disponible.`;
+  } else {
+    feedback.textContent =
+      'Pré-inscription enregistrée ! Nous vous contactons par email dès que le minimum est atteint pour finaliser le paiement.';
+  }
   if (window.hcaptcha) {
     window.hcaptcha.reset();
   }
@@ -741,6 +760,11 @@ async function initialize() {
   setupFilters();
   setupDialog();
   setupCards();
+  const params = new URLSearchParams(window.location.search);
+  const deepLinkId = params.get('eventId');
+  if (deepLinkId) {
+    state.deepLinkId = deepLinkId;
+  }
   await fetchEvents();
 }
 

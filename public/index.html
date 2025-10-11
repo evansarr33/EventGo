@@ -23,7 +23,23 @@
           <span class="brand__logo">EventGo</span>
           <span class="brand__baseline">Le goût du voyage partagé</span>
         </div>
-        <a class="nav-link" href="/admin">Espace organisateur</a>
+        <div class="topbar__actions">
+          <button class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-navigation">
+            <span>Menu</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+          <nav id="site-navigation" class="primary-nav" data-nav>
+            <a data-nav-link href="/" class="primary-nav__link">Accueil</a>
+            <a data-nav-link href="/experiences.html" class="primary-nav__link">Expériences</a>
+            <a data-nav-link href="/comment-ca-marche.html" class="primary-nav__link">Fonctionnement</a>
+            <a data-nav-link href="/entreprises.html" class="primary-nav__link">Entreprises</a>
+            <a data-nav-link href="/contact.html" class="primary-nav__link">Contact</a>
+            <a data-nav-link href="/suivi.html" class="primary-nav__link highlight">Suivi client</a>
+          </nav>
+          <a class="nav-link" href="/admin">Espace organisateur</a>
+        </div>
       </div>
 
       <div class="container hero">
@@ -86,8 +102,89 @@
     </header>
 
     <main>
-      <section class="container">
+      <section class="container section" id="catalogue">
         <div id="events-grid" class="events-grid" aria-live="polite"></div>
+      </section>
+      <section class="container section" id="how-it-works">
+        <div class="section-heading">
+          <span class="eyebrow">Comment ça marche ?</span>
+          <h2>Un parcours fluide du repérage au départ</h2>
+          <p>
+            Inspirez-vous, pré-inscrivez votre groupe en quelques clics puis confirmez uniquement lorsque le seuil de voyageurs est atteint.
+            Nous vous accompagnons sur l’organisation, les paiements et la logistique terrain.
+          </p>
+        </div>
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-index">1</span>
+            <h3>Choisissez l’expérience</h3>
+            <p>
+              Filtrez par catégorie, ajoutez vos transports et vos nuitées puis invitez votre communauté à rejoindre le départ.
+            </p>
+          </article>
+          <article class="step-card">
+            <span class="step-index">2</span>
+            <h3>Activez la dynamique</h3>
+            <p>
+              Suivez le remplissage en direct. Dès que le minimum est atteint, chacun reçoit un lien Stripe pour finaliser son paiement.
+            </p>
+          </article>
+          <article class="step-card">
+            <span class="step-index">3</span>
+            <h3>Partez sereinement</h3>
+            <p>
+              EventGo consolide les listes, vérifie les paiements et vous livre le dossier final : rooming list, pick-up, briefs chauffeurs.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="container section" id="testimonials">
+        <div class="section-heading">
+          <span class="eyebrow">Ils voyagent avec nous</span>
+          <h2>Clubs, BDE, offices de tourisme… tous fédèrent leurs communautés</h2>
+        </div>
+        <div class="testimonial-grid">
+          <figure class="testimonial-card">
+            <blockquote>
+              «&nbsp;Nous organisons nos déplacements supporters Ligue 1 avec EventGo. Les équipes gèrent les bus, la billetterie et nous livrent un suivi précis des paiements.&nbsp;»
+            </blockquote>
+            <figcaption>
+              <span class="testimonial-name">Lucie — Responsable billetterie</span>
+              <span class="testimonial-role">Club de football professionnel</span>
+            </figcaption>
+          </figure>
+          <figure class="testimonial-card">
+            <blockquote>
+              «&nbsp;Pour notre voyage de gala, nous avions besoin de packs multi-nuitées. L’outil admin facilite la planif et les rappels de paiement à grande échelle.&nbsp;»
+            </blockquote>
+            <figcaption>
+              <span class="testimonial-name">Adrien — Président de BDE</span>
+              <span class="testimonial-role">École de commerce</span>
+            </figcaption>
+          </figure>
+          <figure class="testimonial-card">
+            <blockquote>
+              «&nbsp;Nous centralisons nos offres city-break vers Bordeaux avec EventGo. Les clients suivent leur statut en ligne et nos équipes gagnent un temps précieux.&nbsp;»
+            </blockquote>
+            <figcaption>
+              <span class="testimonial-name">Sonia — Directrice marketing</span>
+              <span class="testimonial-role">Office de tourisme</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="container section" id="cta-suivi">
+        <div class="cta-panel">
+          <div>
+            <h2>Déjà pré-inscrit ?</h2>
+            <p>
+              Consultez votre statut, vos options sélectionnées et vos échéances en toute autonomie grâce à notre nouveau suivi client sécurisé.
+            </p>
+          </div>
+          <a class="button" href="/suivi.html">Accéder au suivi</a>
+        </div>
       </section>
     </main>
 

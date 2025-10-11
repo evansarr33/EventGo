@@ -6,6 +6,11 @@
   "outputDirectory": "public",
   "routes": [
     { "handle": "filesystem" },
-    { "src": "/admin", "dest": "/admin.html" }
+    { "src": "/admin", "dest": "/admin.html" },
+    { "src": "/experiences", "dest": "/experiences.html" },
+    { "src": "/comment-ca-marche", "dest": "/comment-ca-marche.html" },
+    { "src": "/entreprises", "dest": "/entreprises.html" },
+    { "src": "/contact", "dest": "/contact.html" },
+    { "src": "/suivi", "dest": "/suivi.html" }
   ]
 }

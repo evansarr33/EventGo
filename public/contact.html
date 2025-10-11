@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EventGo — Contact & démo</title>
+    <meta
+      name="description"
+      content="Contactez EventGo pour organiser vos voyages partagés, planifier une démo ou rejoindre le programme partenaires."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container topbar">
+        <div class="brand">
+          <span class="brand__logo">EventGo</span>
+          <span class="brand__baseline">Le goût du voyage partagé</span>
+        </div>
+        <div class="topbar__actions">
+          <button class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-navigation">
+            <span>Menu</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+          <nav id="site-navigation" class="primary-nav" data-nav>
+            <a data-nav-link href="/" class="primary-nav__link">Accueil</a>
+            <a data-nav-link href="/experiences.html" class="primary-nav__link">Expériences</a>
+            <a data-nav-link href="/comment-ca-marche.html" class="primary-nav__link">Fonctionnement</a>
+            <a data-nav-link href="/entreprises.html" class="primary-nav__link">Entreprises</a>
+            <a data-nav-link href="/contact.html" class="primary-nav__link">Contact</a>
+            <a data-nav-link href="/suivi.html" class="primary-nav__link highlight">Suivi client</a>
+          </nav>
+          <a class="nav-link" href="/admin">Espace organisateur</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <section class="container section page-intro">
+        <div class="section-heading">
+          <span class="eyebrow">Parlons de votre prochain départ</span>
+          <h1>Contact & démonstrations</h1>
+          <p>
+            Remplissez le formulaire ci-dessous pour être recontacté par notre équipe commerciale. Vous pouvez également programmer une démo ou
+            rejoindre notre programme partenaires.
+          </p>
+        </div>
+        <div class="contact-grid">
+          <form id="contact-form" class="contact-card">
+            <div class="form-grid two-cols">
+              <label>
+                Prénom et nom
+                <input type="text" name="fullName" required />
+              </label>
+              <label>
+                Email professionnel
+                <input type="email" name="email" required />
+              </label>
+            </div>
+            <label>
+              Structure
+              <input type="text" name="company" placeholder="Club, agence, association…" />
+            </label>
+            <div class="form-grid two-cols">
+              <label>
+                Téléphone
+                <input type="tel" name="phone" placeholder="06 00 00 00 00" />
+              </label>
+              <label>
+                Nombre de voyageurs estimé
+                <input type="number" name="capacity" min="1" placeholder="50" />
+              </label>
+            </div>
+            <label>
+              Message
+              <textarea name="message" rows="4" placeholder="Parlez-nous du format envisagé"></textarea>
+            </label>
+            <label class="checkbox">
+              <input type="checkbox" name="newsletter" />
+              <span>Je souhaite recevoir les actualités EventGo</span>
+            </label>
+            <div id="contact-feedback" role="alert"></div>
+            <button type="submit" class="button">Envoyer ma demande</button>
+          </form>
+          <aside class="contact-info">
+            <div class="contact-info__card">
+              <h3>Support général</h3>
+              <p>hello@eventgo.fr<br />+33 5 56 00 00 00</p>
+              <p>Du lundi au vendredi, 9h – 18h.</p>
+            </div>
+            <div class="contact-info__card" id="partenaires">
+              <h3>Programme partenaires</h3>
+              <p>
+                Agences, transporteurs, hébergeurs : rejoignez notre réseau et accédez à un flux qualifié de voyageurs. Envoyez vos informations à
+                partners@eventgo.fr.
+              </p>
+            </div>
+            <div class="contact-info__card">
+              <h3>Adresse</h3>
+              <p>Halle Héméra, 132 rue Fondaudège<br />33000 Bordeaux</p>
+              <p>Rendez-vous physiques sur demande.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="container section">
+        <div class="cta-panel">
+          <div>
+            <h2>Déjà client EventGo ?</h2>
+            <p>Consultez à tout moment l’état de vos pré-inscriptions et paiements depuis la page de suivi dédiée.</p>
+          </div>
+          <a class="button" href="/suivi.html">Voir le suivi</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-grid">
+        <div>
+          <h3>EventGo</h3>
+          <p>Des départs partagés pour vivre les plus belles émotions ensemble, au départ de Bordeaux et bientôt d’autres villes.</p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p>Email : <a href="mailto:hello@eventgo.fr">hello@eventgo.fr</a></p>
+          <p>Tel : +33 5 56 00 00 00</p>
+        </div>
+        <div>
+          <h4>Légal</h4>
+          <p><a href="#">Mentions légales</a></p>
+          <p><a href="#">Politique de confidentialité</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="assets/js/contact.js"></script>
+  </body>
+</html>
