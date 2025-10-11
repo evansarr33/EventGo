@@ -4,7 +4,7 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique, 
 
 ## 1. Contenu du livrable
 
-- `index.html` : catalogue public avec filtres, fiches d’évènements et modal de pré-inscription.
+- `index.html` : catalogue public avec filtres, fiches d’évènements, modal de pré-inscription et widget hCaptcha intégré.
 - `admin.html` : back-office simulé avec authentification factice, suivi des pré-inscriptions et export CSV.
 - `assets/css/styles.css` : design system commun client/admin.
 - `assets/js/data.js` : données de démonstration (évènements, paramètres).
@@ -20,7 +20,8 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique, 
 
 ## 3. Fonctionnement courant
 
-- Les pré-inscriptions sont stockées dans `localStorage` (`eventgo.preRegistrations.v1`).
+- Les pré-inscriptions sont stockées dans `localStorage` (`eventgo.preRegistrations.v1`) avec le token hCaptcha saisi par
+  l’utilisateur.
 - Le back-office lit la même clé pour afficher les entrées captées côté public.
 - Les évènements créés/édités côté admin sont également en `localStorage` (`eventgo.events.v1`).
 - Les exports CSV utilisent l’API navigateur (`Blob`).
@@ -33,7 +34,7 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique, 
 | Stripe | 🔒 non intégré | Créer une API sécurisée pour générer PaymentIntents (la clé secrète `sk_live_...` ne doit pas être exposée côté client). |
 | Emails (Resend/SMTP) | 🔒 non intégré | Mettre en place un service backend pour envoyer les notifications (accusé, seuil atteint, rappels). |
 | Supabase | 🔒 non connecté | Créer les tables décrites dans le brief et exposer une API sécurisée (RLS). |
-| Anti-bot | 🔒 non configuré | Intégrer Turnstile/hCaptcha côté client + vérification serveur. |
+| Anti-bot | 🟡 partiel | Le widget hCaptcha est présent côté client ; mettre en place la vérification serveur `siteverify`. |
 
 ## 5. Travaux restants pour la production
 
@@ -44,7 +45,7 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique, 
   - envoyer les emails transactionnels
 - Mettre en œuvre l’authentification sécurisée pour l’admin (Supabase Auth, sessions serveur, audit logs).
 - Gérer la RGPD : mentions légales, consentements versionnés, droit à l’oubli.
-- Ajouter la configuration Turnstile/hCaptcha sur la pré-inscription.
+- Brancher la vérification serveur Turnstile/hCaptcha (`https://hcaptcha.com/siteverify`) avec la clé secrète fournie.
 - Tester l’accessibilité (WCAG 2.1) et la performance (Lighthouse) avant déploiement.
 
 ## 6. Accès utiles

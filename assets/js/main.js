@@ -343,6 +343,14 @@ function handleSubmit(event) {
   }
 
   const form = event.target;
+  const captchaInput = form.querySelector('[name="h-captcha-response"]');
+  const captchaToken = captchaInput?.value?.trim();
+
+  if (!captchaToken) {
+    feedback.className = 'alert danger';
+    feedback.textContent = 'Merci de valider le Captcha avant de soumettre votre pré-inscription.';
+    return;
+  }
   const { plan, transport, pickup, qty, addons } = getFormState();
   const pricing = calculatePricing(state.selectedEvent, plan, transport, addons, qty);
 
@@ -360,6 +368,7 @@ function handleSubmit(event) {
     notes: form.notes.value.trim(),
     consent: true,
     estimatedTotal: pricing.total,
+    captchaToken,
     status: 'pending'
   };
 
@@ -367,6 +376,9 @@ function handleSubmit(event) {
     saveRegistration(record);
     feedback.className = 'alert success';
     feedback.textContent = 'Pré-inscription enregistrée ! Nous vous recontactons dès que le minimum est atteint.';
+    if (window.hcaptcha) {
+      window.hcaptcha.reset();
+    }
     form.reset();
     updateSummary();
   } catch (error) {
