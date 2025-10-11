@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EventGo — Le goût du voyage partagé</title>
+    <meta
+      name="description"
+      content="Réservez vos départs événements depuis Bordeaux : matchs, concerts, city-trips avec options transport et surclassements."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <div class="hero">
+          <div>
+            <h1>EventGo — Le goût du voyage partagé</h1>
+            <p>
+              Matchs, concerts et city-trips au départ de Bordeaux. Pré-inscrivez-vous, atteignons le minimum ensemble et ne
+              payez qu’une fois le départ confirmé.
+            </p>
+          </div>
+          <div class="filters">
+            <label for="search">
+              Recherche
+              <input type="search" id="search" placeholder="Paris, Lisbonne, rugby…" />
+            </label>
+            <label for="category">
+              Catégorie
+              <select id="category">
+                <option value="all">Toutes</option>
+                <option value="Sport">Sport</option>
+                <option value="Concert">Concert</option>
+                <option value="City-Trip">City-Trip</option>
+              </select>
+            </label>
+            <label for="transport">
+              Transport
+              <select id="transport">
+                <option value="all">Peu importe</option>
+                <option value="bus">Bus</option>
+                <option value="train">Train</option>
+                <option value="avion">Avion</option>
+              </select>
+            </label>
+            <label for="from-date">
+              À partir du
+              <input type="date" id="from-date" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="container">
+        <div id="events-grid" class="events-grid" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-grid">
+        <div>
+          <h3>EventGo</h3>
+          <p>Le goût du voyage partagé. Des départs groupés et des expériences mémorables depuis Bordeaux.</p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p>Email : <a href="mailto:hello@eventgo.fr">hello@eventgo.fr</a></p>
+          <p>Tel : +33 5 56 00 00 00</p>
+        </div>
+        <div>
+          <h4>Légal</h4>
+          <p><a href="#">Mentions légales</a></p>
+          <p><a href="#">Politique de confidentialité</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <div id="dialog-backdrop" class="dialog-backdrop" aria-hidden="true">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <div class="dialog-content">
+          <div class="dialog-header">
+            <div>
+              <h2 id="dialog-title">Pré-inscription</h2>
+              <p id="event-date"></p>
+            </div>
+            <button class="close-btn" aria-label="Fermer" data-close-dialog>&times;</button>
+          </div>
+          <p id="event-city"></p>
+          <p id="event-description" class="alert warning" style="background: transparent; padding: 0;"></p>
+          <form id="pre-registration-form" class="form-grid">
+            <fieldset>
+              <legend>Plan</legend>
+              <label>
+                <span>Billet seul</span>
+                <input type="radio" name="plan" value="event_only" checked />
+              </label>
+              <label>
+                <span>Transport seul</span>
+                <input type="radio" name="plan" value="transport_only" />
+              </label>
+              <label>
+                <span>Pack (Billet + Transport)</span>
+                <input type="radio" name="plan" value="pack" />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Transport</legend>
+              <div id="transport-options"></div>
+            </fieldset>
+
+            <label>
+              Point de ramassage
+              <select id="pickup" name="pickup"></select>
+            </label>
+
+            <fieldset>
+              <legend>Surclassements</legend>
+              <div id="addons-options" class="form-grid"></div>
+            </fieldset>
+
+            <label>
+              Quantité
+              <input id="qty" name="qty" type="number" min="1" value="1" />
+            </label>
+
+            <label>
+              Nom complet
+              <input type="text" name="fullName" placeholder="Prénom Nom" required />
+            </label>
+
+            <label>
+              Email
+              <input type="email" name="email" placeholder="vous@example.com" required />
+            </label>
+
+            <label>
+              Notes (optionnel)
+              <textarea name="notes" placeholder="Restrictions alimentaires, infos complémentaires…"></textarea>
+            </label>
+
+            <label style="flex-direction: row; align-items: flex-start; gap: 0.75rem;">
+              <input type="checkbox" name="consent" required />
+              <span>
+                J’accepte d’être recontacté(e) pour confirmer ma pré-inscription et procéder au paiement lorsque le minimum est atteint.
+              </span>
+            </label>
+
+            <div class="captcha-wrapper">
+              <div class="h-captcha" data-sitekey="b914ec9c-9dba-4442-ad12-2cbe15fc6044"></div>
+              <p class="help-text">
+                Ce contrôle nous aide à éviter les envois automatisés. Merci de compléter le Captcha avant de valider votre
+                demande.
+              </p>
+            </div>
+
+            <div id="form-feedback" role="alert"></div>
+
+            <button type="submit" class="button">Valider la pré-inscription</button>
+            <button type="button" class="button secondary" data-close-dialog>Annuler</button>
+          </form>
+        </div>
+        <aside class="summary-card">
+          <h3>Votre sélection</h3>
+          <p id="summary-title"></p>
+          <div class="summary-line">
+            <span>Plan</span>
+            <span id="summary-plan"></span>
+          </div>
+          <div class="summary-line">
+            <span>Participants</span>
+            <span id="summary-qty"></span>
+          </div>
+          <div class="summary-line">
+            <span>Transport</span>
+            <span id="summary-transport"></span>
+          </div>
+          <div class="summary-line">
+            <span>Options</span>
+            <span id="summary-addons"></span>
+          </div>
+          <div class="summary-line">
+            <span>Prix / pers.</span>
+            <span id="summary-price"></span>
+          </div>
+          <div class="summary-line summary-total">
+            <span>Total estimé</span>
+            <span id="summary-total"></span>
+          </div>
+          <p class="alert warning">
+            Aucun paiement n’est demandé maintenant. Vous recevrez un email avec un lien Stripe lorsque le seuil sera confirmé.
+          </p>
+        </aside>
+      </div>
+    </div>
+
+    <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
+    <script type="module" src="assets/js/main.js"></script>
+  </body>
+</html>
