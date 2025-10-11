@@ -1,0 +1,58 @@
+# Notice de mise en service — EventGo (front statique connecté Supabase)
+
+Cette notice décrit le fonctionnement du site EventGo livré en HTML statique mais entièrement connecté à Supabase, les prérequis pour l’hébergement Vercel et les éléments encore manquants pour un lancement production.
+
+## 1. Contenu du livrable
+
+- `public/index.html` : catalogue public avec filtres, fiches d’évènements, modal de pré-inscription, widget hCaptcha.
+- `public/admin.html` : back-office connecté (auth Supabase, dashboard, CRUD évènements, suivi pré-inscriptions).
+- `public/assets/css/styles.css` : design system commun client/admin.
+- `public/assets/js/supabaseClient.js` : initialisation du client Supabase (`createClient` via `esm.sh`).
+- `public/assets/js/settings.js` : paramètres statiques (deadline paiement, contact, clé Stripe publique).
+- `public/assets/js/main.js` : logique front (calculs de prix, appels Supabase, rafraîchissement stats).
+- `public/assets/js/admin.js` : logique back-office (auth, CRUD Supabase, exports CSV).
+- `vercel.json` : configuration de déploiement (désactive l’installation des dépendances et pointe vers `public/`).
+
+## 2. Mise en ligne sur Vercel
+
+1. Importer le repo sur Vercel.
+2. Laisser la configuration par défaut : `vercel.json` impose `installCommand = ""`, `buildCommand = ""` et `outputDirectory = public`.
+3. Déployer : Vercel sert automatiquement `public/index.html` et `public/admin.html` ; la route `/admin` est déjà réécrite vers `/admin.html`.
+
+## 3. Fonctionnement courant
+
+- Le catalogue charge les évènements via Supabase (`events` + relations) et agrège les pré-inscriptions (`pre_registrations`).
+- La modal de pré-inscription calcule les montants et insère les données en statut `pending` dans Supabase (après contrôle hCaptcha côté client).
+- Le back-office nécessite une session Supabase Auth (email/mot de passe) : une fois connecté, il charge et met à jour directement les tables.
+- Les relations `event_transports`, `pickup_points`, `event_addons` sont supprimées puis recréées à chaque sauvegarde pour refléter le formulaire.
+- L’action « Seuil atteint » passe l’évènement en `confirmed` et met toutes les pré-inscriptions `pending` en `invited_to_pay`.
+- Les exports CSV sont générés côté navigateur à partir des données Supabase.
+
+## 4. Connecteurs externes (non inclus)
+
+| Domaine | Statut | Action requise |
+| --- | --- | --- |
+| Stripe | 🔒 non intégré | Créer une API sécurisée pour générer PaymentIntents (la clé secrète `sk_live_...` ne doit pas être exposée côté client). |
+| Emails (Resend/SMTP) | 🔒 non intégré | Mettre en place un service backend pour envoyer les notifications (accusé, seuil atteint, rappels). |
+| Supabase | ✅ connecté | Les tables décrites dans le brief sont utilisées en direct (prévoir RLS adaptées). |
+| Anti-bot | 🟡 partiel | Le widget hCaptcha est présent côté client ; mettre en place la vérification serveur `siteverify`. |
+
+## 5. Travaux restants pour la production
+
+- Développer un backend (Supabase Functions/Edge ou Next.js) pour :
+  - vérifier hCaptcha côté serveur avant insertion,
+  - recalculer les montants Stripe et générer les PaymentIntents,
+  - envoyer les emails transactionnels (accusé, invitation, rappel, confirmation).
+- Durcir les politiques RLS (clients vs admins) et tracer les actions sensibles (audit logs).
+- Gérer la RGPD : mentions légales, consentements versionnés, droit à l’oubli et purge des données.
+- Implémenter les webhooks Stripe pour mettre à jour `pre_registrations.status = paid` et gérer `max_seats`.
+- Tester l’accessibilité (WCAG 2.1) et la performance (Lighthouse) avant déploiement.
+
+## 6. Accès utiles
+
+- Support produit : `hello@eventgo.fr`
+- Support technique : `support@eventgo.fr`
+- Stripe Dashboard : https://dashboard.stripe.com/
+
+> ⚠️ Les clés Stripe fournies (pk_live_… / sk_live_…) doivent être stockées en variables d’environnement côté serveur. Ne jamais les exposer dans le front statique.
+
