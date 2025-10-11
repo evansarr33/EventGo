@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EventGo — Espace Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <div class="hero">
+          <div>
+            <h1>Espace d’administration EventGo</h1>
+            <p>Suivez les pré-inscriptions, pilotez vos événements et préparez vos campagnes d’encaissement.</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" style="padding-bottom: 4rem;">
+      <section id="login-view">
+        <h2>Connexion</h2>
+        <p>Accédez au back-office sécurisé d’EventGo.</p>
+        <form id="login-form" class="form-grid" style="max-width: 420px;">
+          <label>
+            Email
+            <input type="email" name="email" value="admin@eventgo.fr" required />
+          </label>
+          <label>
+            Mot de passe
+            <input type="password" name="password" value="eventgo2024" required />
+          </label>
+          <div id="login-feedback" role="alert"></div>
+          <button type="submit" class="button">Se connecter</button>
+        </form>
+      </section>
+
+      <section id="admin-app" hidden>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <h2>Tableau de bord</h2>
+          <button id="logout-btn" class="button secondary">Déconnexion</button>
+        </div>
+
+        <nav id="tabs" style="margin: 1.5rem 0; display: flex; gap: 0.8rem;">
+          <button class="tab active" data-tab="dashboard">Dashboard</button>
+          <button class="tab" data-tab="events">Évènements</button>
+          <button class="tab" data-tab="registrations">Pré-inscriptions</button>
+          <button class="tab" data-tab="settings">Paramètres</button>
+        </nav>
+
+        <section data-tab-panel="dashboard">
+          <div class="alert warning">
+            Simulation locale — les données sont stockées dans votre navigateur pour démonstration.
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Évènement</th>
+                <th>Catégorie</th>
+                <th>Min</th>
+                <th>Max</th>
+                <th>Pré-inscrits</th>
+                <th>% Min atteint</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-events"></tbody>
+          </table>
+        </section>
+
+        <section data-tab-panel="events" hidden>
+          <h3>Créer / éditer un évènement</h3>
+          <form id="event-form" class="form-grid">
+            <label>
+              Titre
+              <input type="text" name="title" required />
+            </label>
+            <label>
+              Ville
+              <input type="text" name="city" value="Bordeaux" required />
+            </label>
+            <label>
+              Date
+              <input type="date" name="date" required />
+            </label>
+            <label>
+              Catégorie
+              <select name="category">
+                <option value="Sport">Sport</option>
+                <option value="Concert">Concert</option>
+                <option value="City-Trip">City-Trip</option>
+              </select>
+            </label>
+            <label>
+              Min. à atteindre
+              <input type="number" name="minToConfirm" min="1" value="20" />
+            </label>
+            <label>
+              Max places
+              <input type="number" name="maxSeats" min="1" value="50" />
+            </label>
+            <label>
+              Prix billet de base (€)
+              <input type="number" name="basePrice" min="0" value="0" />
+            </label>
+            <label>
+              Description
+              <textarea name="description" placeholder="Détaillez l’expérience proposée"></textarea>
+            </label>
+            <button type="submit" class="button">Enregistrer</button>
+          </form>
+
+          <h3>Vos évènements</h3>
+          <div id="events-list" class="events-grid"></div>
+        </section>
+
+        <section data-tab-panel="registrations" hidden>
+          <div style="display:flex; justify-content: space-between; align-items: center;">
+            <h3>Pré-inscriptions collectées</h3>
+            <button id="export-btn" class="button secondary">Exporter CSV</button>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Nom</th>
+                <th>Email</th>
+                <th>Évènement</th>
+                <th>Plan</th>
+                <th>Transport</th>
+                <th>Qté</th>
+                <th>Total estimé</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody id="registrations-table"></tbody>
+          </table>
+        </section>
+
+        <section data-tab-panel="settings" hidden>
+          <h3>Paramètres d’envoi</h3>
+          <ul>
+            <li>Délai de paiement recommandé : <strong id="settings-deadline"></strong></li>
+            <li>Email de contact public : <strong id="settings-contact"></strong></li>
+            <li>Clé Stripe publique : <strong id="settings-stripe"></strong></li>
+            <li>
+              Dashboard Stripe :
+              <a id="settings-stripe-dashboard" href="#" target="_blank" rel="noreferrer">Ouvrir Stripe</a>
+            </li>
+          </ul>
+          <p class="alert warning">
+            Pour connecter la collecte de paiements réelle, configurez vos Webhooks Stripe côté serveur (non inclus dans cette
+            démo statique).
+          </p>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-grid">
+        <div>
+          <h3>EventGo</h3>
+          <p>Back-office expérimental. Les données saisies sont uniquement stockées dans ce navigateur.</p>
+        </div>
+        <div>
+          <h4>Support</h4>
+          <p><a href="mailto:support@eventgo.fr">support@eventgo.fr</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="assets/js/admin.js"></script>
+  </body>
+</html>
