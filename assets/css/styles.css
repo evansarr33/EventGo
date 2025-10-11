@@ -317,18 +317,6 @@ fieldset label {
   gap: 0.6rem;
 }
 
-.captcha-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.help-text {
-  font-size: 0.875rem;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
 input[type="radio"],
 input[type="checkbox"] {
   transform: scale(1.1);
