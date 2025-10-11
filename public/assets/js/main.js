@@ -9,34 +9,123 @@ const state = {
     date: ''
   },
   selectedEvent: null,
-  selectedTab: 'plan',
   loading: true,
   error: null
 };
 
-function formatDate(date) {
+function formatDate(date, options = {}) {
   if (!date) return '';
-  return new Date(`${date}T00:00`).toLocaleDateString('fr-FR', {
-    weekday: 'long',
+  const base = typeof date === 'string' ? date : date.toISOString().slice(0, 10);
+  return new Date(`${base}T00:00`).toLocaleDateString('fr-FR', {
+    weekday: 'short',
     day: '2-digit',
-    month: 'long',
-    year: 'numeric'
+    month: 'short',
+    year: 'numeric',
+    ...options
   });
 }
 
+function formatRange(start, end) {
+  if (!start) return '';
+  if (!end || end === start) {
+    return formatDate(start, { weekday: 'long' });
+  }
+  const startDate = new Date(`${start}T00:00`);
+  const endDate = new Date(`${end}T00:00`);
+  const sameMonth = startDate.getMonth() === endDate.getMonth();
+  const sameYear = startDate.getFullYear() === endDate.getFullYear();
+  const startOptions = { day: '2-digit', month: sameMonth ? undefined : 'short', year: sameYear ? undefined : 'numeric' };
+  return `Du ${startDate.toLocaleDateString('fr-FR', startOptions)} au ${endDate.toLocaleDateString('fr-FR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })}`;
+}
+
 function formatCurrency(value) {
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'EUR'
-  }).format(Number(value || 0));
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value || 0));
+}
+
+function slugify(text) {
+  return text
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)+/g, '');
+}
+
+function parseNight(addon) {
+  const match = addon.key?.match(/^night-(\d{4}-\d{2}-\d{2})/);
+  let date = match ? match[1] : null;
+  if (!date) {
+    const fallback = addon.label.match(/(\d{2}\/\d{2}\/\d{4})/);
+    if (fallback) {
+      const [day, month, year] = fallback[1].split('/');
+      date = `${year}-${month}-${day}`;
+    }
+  }
+  return {
+    id: addon.id,
+    key: addon.key || `night-${slugify(addon.label)}`,
+    label: addon.label,
+    price: Number(addon.price || 0),
+    type: 'night',
+    date
+  };
 }
 
 function normalizeEvent(raw) {
+  const transports = Array.isArray(raw.event_transports)
+    ? raw.event_transports.map((item) => ({
+        id: item.id,
+        key: item.key,
+        label: item.label,
+        price: Number(item.price || 0)
+      }))
+    : [];
+
+  const pickupPoints = Array.isArray(raw.pickup_points)
+    ? raw.pickup_points.map((item) => ({
+        id: item.id,
+        key: item.key,
+        label: item.label
+      }))
+    : [];
+
+  const rawAddons = Array.isArray(raw.event_addons) ? raw.event_addons : [];
+  const nights = rawAddons.filter((item) => item.key?.startsWith('night-')).map(parseNight);
+  const extras = rawAddons
+    .filter((item) => !item.key?.startsWith('night-'))
+    .map((item) => ({
+      id: item.id,
+      key: item.key || slugify(item.label),
+      label: item.label,
+      price: Number(item.price || 0),
+      type: 'addon'
+    }));
+
+  const startDate = raw.date;
+  let endDate = startDate;
+  if (nights.length > 0) {
+    const latestNight = nights
+      .map((night) => night.date)
+      .filter(Boolean)
+      .sort()
+      .pop();
+    if (latestNight) {
+      const end = new Date(`${latestNight}T00:00`);
+      end.setDate(end.getDate() + 1);
+      endDate = end.toISOString().slice(0, 10);
+    }
+  }
+
   return {
     id: raw.id,
     title: raw.title,
     city: raw.city,
-    date: raw.date,
+    startDate,
+    endDate,
     category: raw.category,
     image: raw.image_url,
     description: raw.description || 'Les détails de cet évènement seront précisés prochainement.',
@@ -44,29 +133,11 @@ function normalizeEvent(raw) {
     maxSeats: raw.max_seats,
     basePrice: Number(raw.base_price || 0),
     status: raw.status,
-    transports: Array.isArray(raw.event_transports)
-      ? raw.event_transports.map((item) => ({
-          id: item.id,
-          key: item.key,
-          label: item.label,
-          price: Number(item.price || 0)
-        }))
-      : [],
-    pickupPoints: Array.isArray(raw.pickup_points)
-      ? raw.pickup_points.map((item) => ({
-          id: item.id,
-          key: item.key,
-          label: item.label
-        }))
-      : [],
-    addons: Array.isArray(raw.event_addons)
-      ? raw.event_addons.map((item) => ({
-          id: item.id,
-          key: item.key,
-          label: item.label,
-          price: Number(item.price || 0)
-        }))
-      : [],
+    transports,
+    pickupPoints,
+    nights,
+    addons: extras,
+    options: [...nights, ...extras],
     stats: {
       pending: 0,
       invited_to_pay: 0,
@@ -75,6 +146,26 @@ function normalizeEvent(raw) {
       total: 0
     }
   };
+}
+
+function computeHeroStats(events) {
+  if (events.length === 0) {
+    document.querySelector('#stat-published').textContent = '0';
+    document.querySelector('#stat-progress').textContent = '0%';
+    document.querySelector('#stat-travellers').textContent = '0';
+    return;
+  }
+  const published = events.filter((event) => ['published', 'confirmed'].includes(event.status)).length;
+  const totalPending = events.reduce((acc, event) => acc + (event.stats?.total || 0), 0);
+  const averageProgress = events.reduce((acc, event) => {
+    if (!event.minToConfirm) return acc;
+    const ratio = Math.min(1, (event.stats?.total || 0) / event.minToConfirm);
+    return acc + ratio;
+  }, 0);
+
+  document.querySelector('#stat-published').textContent = String(published);
+  document.querySelector('#stat-progress').textContent = `${Math.round((averageProgress / events.length) * 100)}%`;
+  document.querySelector('#stat-travellers').textContent = String(totalPending);
 }
 
 async function fetchEvents() {
@@ -111,20 +202,11 @@ async function fetchEvents() {
       .select('event_id,status,qty')
       .in('event_id', eventIds);
 
-    if (statsError) {
-      console.error(statsError);
-      state.error = "Impossible de calculer les statistiques des pré-inscriptions.";
-    } else if (Array.isArray(statsData)) {
+    if (!statsError && Array.isArray(statsData)) {
       statsByEvent = statsData.reduce((acc, row) => {
         const id = row.event_id;
         if (!acc[id]) {
-          acc[id] = {
-            pending: 0,
-            invited_to_pay: 0,
-            paid: 0,
-            cancelled: 0,
-            total: 0
-          };
+          acc[id] = { pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0, total: 0 };
         }
         const qty = Number(row.qty || 0);
         const status = row.status || 'pending';
@@ -150,6 +232,7 @@ async function fetchEvents() {
 
   state.loading = false;
   renderEvents();
+  computeHeroStats(state.events);
 }
 
 function filteredEvents() {
@@ -163,13 +246,31 @@ function filteredEvents() {
     const categoryMatch = state.filters.category === 'all' || event.category === state.filters.category;
 
     const transportMatch =
-      state.filters.transport === 'all' ||
-      event.transports.some((transport) => transport.key === state.filters.transport);
+      state.filters.transport === 'all' || event.transports.some((transport) => transport.key === state.filters.transport);
 
-    const dateMatch = !state.filters.date || new Date(event.date) >= new Date(state.filters.date);
+    const dateMatch = !state.filters.date || new Date(event.startDate) >= new Date(state.filters.date);
 
     return searchMatch && categoryMatch && transportMatch && dateMatch;
   });
+}
+
+function createTimeline(event) {
+  const nodes = [];
+  event.nights.forEach((night) => {
+    nodes.push({
+      title: night.label,
+      caption: night.date ? formatDate(night.date, { weekday: 'long', day: '2-digit', month: 'long' }) : 'Nuitée optionnelle'
+    });
+  });
+  if (event.addons.length > 0) {
+    event.addons.forEach((addon) => {
+      nodes.push({
+        title: addon.label,
+        caption: `${formatCurrency(addon.price)} · Add-on`
+      });
+    });
+  }
+  return nodes.slice(0, 4);
 }
 
 function renderEvents() {
@@ -205,32 +306,56 @@ function renderEvents() {
   events.forEach((event) => {
     const totalRegistrations = event.stats.total || 0;
     const remaining = Math.max(event.maxSeats - totalRegistrations, 0);
-    const progress = Math.min(100, Math.round((totalRegistrations / event.minToConfirm) * 100));
+    const progress = event.minToConfirm ? Math.min(100, Math.round((totalRegistrations / event.minToConfirm) * 100)) : 0;
+    const timeline = createTimeline(event);
 
     const card = document.createElement('article');
     card.className = 'event-card';
     card.innerHTML = `
-      <img src="${event.image || 'https://images.unsplash.com/photo-1489515217757-5fd1be406fef?auto=format&fit=crop&w=1200&q=80'}" alt="${event.title}">
-      <div class="event-body">
-        <div class="badge">${event.category}</div>
-        <h3>${event.title}</h3>
-        <p>${event.description}</p>
-        <div class="event-meta">
-          <span>📍 ${event.city}</span>
-          <span>📅 ${formatDate(event.date)}</span>
-          <span>🎟️ Min ${event.minToConfirm} • Max ${event.maxSeats}</span>
+      <div class="event-card__media">
+        <img src="${
+          event.image || 'https://images.unsplash.com/photo-1489515217757-5fd1be406fef?auto=format&fit=crop&w=1200&q=80'
+        }" alt="${event.title}" />
+        <div class="event-card__labels">
+          <span class="badge badge--category">${event.category}</span>
+          <span class="badge ${event.status === 'confirmed' ? 'badge--status' : 'badge--warning'}">${event.status}</span>
         </div>
-        <div>
-          <div class="event-meta" style="justify-content: space-between;">
-            <span>${totalRegistrations} pré-inscrits</span>
-            <span>${remaining} places restantes</span>
-          </div>
-          <div class="progress">
-            <span style="width: ${progress}%"></span>
+      </div>
+      <div class="event-card__body">
+        <div class="event-card__header">
+          <h3 class="event-card__title">${event.title}</h3>
+          <div class="event-card__meta">
+            <span>📍 ${event.city}</span>
+            <span>🗓️ ${formatRange(event.startDate, event.endDate)}</span>
           </div>
         </div>
-        <div class="event-footer">
-          <span>À partir de ${formatCurrency(event.basePrice)}</span>
+        <p class="event-card__description">${event.description}</p>
+        ${
+          timeline.length > 0
+            ? `<div class="event-card__timeline">
+                ${timeline
+                  .map(
+                    (item) => `
+                      <div class="timeline-item">
+                        <span class="timeline-item__marker"></span>
+                        <div class="timeline-item__content">
+                          <span class="timeline-item__title">${item.title}</span>
+                          <span class="timeline-item__caption">${item.caption}</span>
+                        </div>
+                      </div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+        <div class="event-card__progress">
+          <div class="event-card__progress-bar" style="width: ${progress}%"></div>
+        </div>
+        <div class="event-card__footer">
+          <div class="event-card__pricing">
+            <span class="event-card__price">À partir de ${formatCurrency(event.basePrice)}</span>
+            <span class="event-card__quota">${totalRegistrations} pré-inscrits · ${remaining} places restantes</span>
+          </div>
           <button class="button" data-action="pre-register" data-event="${event.id}" ${
             event.status === 'closed' ? 'disabled' : ''
           }>Pré-inscription</button>
@@ -244,8 +369,6 @@ function renderEvents() {
 function renderTransports(event) {
   const container = document.querySelector('#transport-options');
   container.innerHTML = '';
-  const radios = document.querySelectorAll('input[name="transport"]');
-  radios.forEach((radio) => radio.remove());
 
   if (!event.transports || event.transports.length === 0) {
     container.innerHTML = '<p class="alert warning">Pas d’option transport proposée pour cet évènement.</p>';
@@ -254,10 +377,16 @@ function renderTransports(event) {
 
   event.transports.forEach((transport, index) => {
     const wrapper = document.createElement('label');
+    wrapper.className = 'collection-item';
     wrapper.innerHTML = `
-      <span>${transport.label}</span>
-      <span>${formatCurrency(transport.price)}</span>
-      <input type="radio" name="transport" value="${transport.key}" ${index === 0 ? 'checked' : ''}>
+      <div>
+        <strong>${transport.label}</strong>
+        <span style="display:block;color:var(--text-muted);font-size:0.85rem;">${transport.key}</span>
+      </div>
+      <div style="font-weight:600;">${formatCurrency(transport.price)}</div>
+      <div class="collection-item__actions">
+        <input type="radio" name="transport" value="${transport.key}" ${index === 0 ? 'checked' : ''} />
+      </div>
     `;
     container.appendChild(wrapper);
   });
@@ -267,17 +396,31 @@ function renderAddons(event) {
   const container = document.querySelector('#addons-options');
   container.innerHTML = '';
 
-  if (!event.addons || event.addons.length === 0) {
-    container.innerHTML = '<p class="alert warning">Aucun surclassement disponible pour cet évènement.</p>';
+  if (!event.options || event.options.length === 0) {
+    container.innerHTML = '<p class="alert warning">Aucune nuitée ni add-on pour cet évènement.</p>';
     return;
   }
 
-  event.addons.forEach((addon) => {
+  event.options.forEach((option) => {
     const wrapper = document.createElement('label');
+    wrapper.className = 'collection-item';
     wrapper.innerHTML = `
-      <span>${addon.label}</span>
-      <span>${formatCurrency(addon.price)}</span>
-      <input type="checkbox" value="${addon.key}" name="addon">
+      <div>
+        <strong>${option.label}</strong>
+        <span style="display:block;color:var(--text-muted);font-size:0.85rem;">
+          ${
+            option.type === 'night'
+              ? option.date
+                ? `Nuit du ${formatDate(option.date, { weekday: 'long', day: '2-digit', month: 'long' })}`
+                : 'Nuitée optionnelle'
+              : 'Surclassement'
+          }
+        </span>
+      </div>
+      <div style="font-weight:600;">${formatCurrency(option.price)}</div>
+      <div class="collection-item__actions">
+        <input type="checkbox" value="${option.key}" name="addon" />
+      </div>
     `;
     container.appendChild(wrapper);
   });
@@ -308,7 +451,7 @@ function configurePickupSelect(event) {
 
 function calculatePricing(event, plan, transportKey, addonsKeys, qty) {
   const transport = event.transports.find((item) => item.key === transportKey);
-  const addons = event.addons.filter((item) => addonsKeys.includes(item.key));
+  const addons = event.options.filter((item) => addonsKeys.includes(item.key));
 
   let perPerson = 0;
   if (plan === 'event_only') perPerson += event.basePrice;
@@ -336,6 +479,16 @@ function getFormState() {
   return { plan, transport, pickup, qty, addons };
 }
 
+function summarizeAddons(addons) {
+  if (addons.length === 0) return 'Aucun';
+  const nights = addons.filter((addon) => addon.type === 'night');
+  const extras = addons.filter((addon) => addon.type === 'addon');
+  const parts = [];
+  if (nights.length) parts.push(`${nights.length} nuitée(s)`);
+  if (extras.length) parts.push(extras.map((addon) => addon.label).join(', '));
+  return parts.join(' + ');
+}
+
 function updateSummary() {
   if (!state.selectedEvent) return;
   const { plan, transport, qty, addons } = getFormState();
@@ -346,8 +499,7 @@ function updateSummary() {
     plan === 'event_only' ? 'Billet seul' : plan === 'transport_only' ? 'Transport seul' : 'Pack (Billet + Transport)';
   document.querySelector('#summary-qty').textContent = `${qty} participant(s)`;
   document.querySelector('#summary-transport').textContent = pricing.transport ? pricing.transport.label : '—';
-  document.querySelector('#summary-addons').textContent =
-    pricing.addons.length > 0 ? pricing.addons.map((addon) => addon.label).join(', ') : 'Aucun';
+  document.querySelector('#summary-addons').textContent = summarizeAddons(pricing.addons);
   document.querySelector('#summary-price').textContent = formatCurrency(pricing.perPerson);
   document.querySelector('#summary-total').textContent = formatCurrency(pricing.total);
 }
@@ -383,9 +535,8 @@ function showDialog(event) {
   form.reset();
 
   document.querySelector('#dialog-title').textContent = `Pré-inscription — ${event.title}`;
-  document.querySelector('#event-date').textContent = formatDate(event.date);
-  document.querySelector('#event-city').textContent = event.city;
-  document.querySelector('#event-description').textContent = event.description;
+  document.querySelector('#dialog-status').textContent = `${event.city} → ${event.category}`;
+  document.querySelector('#dialog-dates').textContent = `${formatRange(event.startDate, event.endDate)} · Min ${event.minToConfirm} / Max ${event.maxSeats}`;
 
   enforcePlanAvailability(event);
   renderTransports(event);
@@ -394,13 +545,11 @@ function showDialog(event) {
   updateSummary();
 
   document.querySelector('#form-feedback').innerHTML = '';
-  backdrop.classList.add('active');
   backdrop.setAttribute('aria-hidden', 'false');
 }
 
 function hideDialog() {
   const backdrop = document.querySelector('#dialog-backdrop');
-  backdrop.classList.remove('active');
   backdrop.setAttribute('aria-hidden', 'true');
   state.selectedEvent = null;
 }
@@ -462,6 +611,7 @@ async function refreshEventStats(eventId) {
   });
   event.stats = stats;
   renderEvents();
+  computeHeroStats(state.events);
 }
 
 async function handleSubmit(event) {

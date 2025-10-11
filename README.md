@@ -27,21 +27,21 @@ Toujours aucune dépendance NPM : tout est piloté côté navigateur avec des mo
 
 ### Côté client
 
-- Chargement des évènements Supabase (`events` + `event_transports`, `pickup_points`, `event_addons`).
-- Filtres instantanés (recherche, catégorie, transport, date minimale) appliqués sur les données chargées.
-- Cartes affichant image, ville, date, min/max, progression vers le seuil et places restantes calculées avec les pré-inscriptions Supabase.
-- Modal de pré-inscription (plan, transport, ramassage, add-ons) avec calcul automatique du prix estimé.
-- Contrôle hCaptcha obligatoire avant soumission (token vérifié côté client, en attente de validation serveur).
-- Enregistrement des pré-inscriptions directement dans la table `pre_registrations` (statut `pending`).
+- Nouvel habillage premium (hero gradient, cartes inspirées des agences concurrentes) avec synthèse statistique en tête de page.
+- Filtres instantanés (recherche, catégorie, transport, date minimale) appliqués sur les données Supabase chargées à chaud.
+- Cartes évènementielles multi-jours : affichage des dates « Du… au… », progression vers le seuil, places restantes et timeline des nuitées/add-ons.
+- Modal de pré-inscription retravaillée (double colonne) regroupant plans, transports, ramassages, nuitées et add-ons, avec récapitulatif dynamique.
+- Contrôle hCaptcha obligatoire avant soumission (token stocké pour vérification serveur) et message préparant la redirection Stripe.
+- Écriture directe dans `pre_registrations` (statut `pending`) puis rafraîchissement des jauges pour refléter la progression en temps réel.
 
 ### Côté admin
 
-- Authentification réelle via Supabase Auth (email / mot de passe). Créez votre compte admin dans Supabase pour accéder à l’interface.
-- Dashboard alimenté par Supabase : progression min/max, statut (brouillon, publié, confirmé, clôturé) et bouton « Seuil atteint ».
-- Formulaire complet d’édition / création d’évènements (base, statut, image) + gestion des transports, pick-up et add-ons.
-- Actions rapides : publier, clore, dupliquer (en copiant les relations) et supprimer un évènement.
-- Tableau des pré-inscriptions Supabase avec mise à jour du statut (pending, invited_to_pay, paid, cancelled) et export CSV côté client.
-- Bouton « Seuil atteint » qui bascule l’évènement en `confirmed` et fait passer toutes les pré-inscriptions `pending` en `invited_to_pay`.
+- Authentification Supabase Auth (email / mot de passe). L’interface affiche un shell latéral cohérent avec les produits B2B du secteur.
+- Dashboard remanié : dates multi-jours, progression moyenne, statut, quotas et action « Confirmer » accessible quand l’évènement est publié.
+- Formulaire visuel pour construire un évènement : dates début/fin, génération automatique des nuitées, gestion des transports, pick-ups et add-ons via listes dynamiques.
+- Possibilité de dupliquer un évènement (en copiant transports/nuitées/add-ons), de publier/clore/supprimer et de repasser en édition instantanément.
+- Tableau des pré-inscriptions Supabase avec affichage des nuitées/options sélectionnées, changement de statut et export CSV en un clic.
+- Rubrique Paramètres rappelant les délais de paiement, les contacts support et la clé Stripe prête pour une intégration Checkout.
 
 ## Paramétrage Supabase
 
@@ -63,9 +63,10 @@ Pour l’environnement de production, définissez vos propres variables (via un 
 ## Limitations connues
 
 - **Vérification hCaptcha côté serveur manquante** : ajouter l’appel `https://hcaptcha.com/siteverify` avec la clé secrète avant insertion définitive.
-- **Stripe & emails toujours non intégrés** : la logique `confirm-threshold` ne génère pas encore de PaymentIntent ni d’emails.
-- **Absence de validations serveur** : le front effectue les vérifications de base, mais il reste à sécuriser les endpoints Supabase (Zod/Valibot côté API ou Postgres CHECK).
-- **Pas de verrouillage automatique `maxSeats`** : l’agrégation est calculée côté client ; prévoir une fonction SQL / trigger pour bloquer les dépassements lors des paiements.
+- **Stripe & emails toujours non intégrés** : le bouton « Confirmer » prépare le passage en `invited_to_pay` mais n’appelle pas encore Checkout / Resend.
+- **Absence de validations serveur** : sécuriser les entrées côté API (Zod/Valibot) et verrouiller les accès via des policies RLS affinées.
+- **Pas de verrouillage automatique `maxSeats`** : la jauge repose sur le cumul Supabase ; prévoir un contrôle transactionnel lors de l’encaissement.
+- **Date de fin dérivée des nuitées** : sans colonne dédiée, la fin d’un séjour est calculée à partir des add-ons `night-*`. Ajouter un champ `end_date` si nécessaire côté base.
 
 ## Déploiement sur Vercel
 

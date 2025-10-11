@@ -4,8 +4,8 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 
 ## 1. Contenu du livrable
 
-- `public/index.html` : catalogue public avec filtres, fiches d’évènements, modal de pré-inscription, widget hCaptcha.
-- `public/admin.html` : back-office connecté (auth Supabase, dashboard, CRUD évènements, suivi pré-inscriptions).
+- `public/index.html` : catalogue public (habillage premium, filtres, timeline multi-jours, modal de pré-inscription, widget hCaptcha).
+- `public/admin.html` : back-office connecté (auth Supabase, dashboard remanié, builder multi-jours avec générateur de nuitées, suivi pré-inscriptions).
 - `public/assets/css/styles.css` : design system commun client/admin.
 - `public/assets/js/supabaseClient.js` : initialisation du client Supabase (`createClient` via `esm.sh`).
 - `public/assets/js/settings.js` : paramètres statiques (deadline paiement, contact, clé Stripe publique).
@@ -21,10 +21,10 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 
 ## 3. Fonctionnement courant
 
-- Le catalogue charge les évènements via Supabase (`events` + relations) et agrège les pré-inscriptions (`pre_registrations`).
-- La modal de pré-inscription calcule les montants et insère les données en statut `pending` dans Supabase (après contrôle hCaptcha côté client).
+- Le catalogue charge les évènements via Supabase (`events` + relations), calcule la progression min/max et restitue les nuitées/add-ons sous forme de timeline.
+- La modal de pré-inscription calcule les montants (billet, transport, nuitées, add-ons) et insère les données en statut `pending` dans Supabase après contrôle hCaptcha.
 - Le back-office nécessite une session Supabase Auth (email/mot de passe) : une fois connecté, il charge et met à jour directement les tables.
-- Les relations `event_transports`, `pickup_points`, `event_addons` sont supprimées puis recréées à chaque sauvegarde pour refléter le formulaire.
+- Les collections `event_transports`, `pickup_points`, `event_addons` sont régénérées à chaque sauvegarde. Les nuitées sont stockées sous la forme d’add-ons `night-AAAA-MM-JJ`.
 - L’action « Seuil atteint » passe l’évènement en `confirmed` et met toutes les pré-inscriptions `pending` en `invited_to_pay`.
 - Les exports CSV sont générés côté navigateur à partir des données Supabase.
 
@@ -47,6 +47,7 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 - Gérer la RGPD : mentions légales, consentements versionnés, droit à l’oubli et purge des données.
 - Implémenter les webhooks Stripe pour mettre à jour `pre_registrations.status = paid` et gérer `max_seats`.
 - Tester l’accessibilité (WCAG 2.1) et la performance (Lighthouse) avant déploiement.
+- Ajouter un champ `end_date` côté base (ou une vue) si l’on souhaite persister la durée sans dépendre des clés `night-*`.
 
 ## 6. Accès utiles
 
