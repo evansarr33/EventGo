@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EventGo — Le goût du voyage partagé</title>
+    <meta
+      name="description"
+      content="Vibrez ensemble sur les meilleurs matchs, concerts et city-trips au départ de Bordeaux. Pré-inscriptions, options transport et nuitées sur-mesure."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container topbar">
+        <div class="brand">
+          <span class="brand__logo">EventGo</span>
+          <span class="brand__baseline">Le goût du voyage partagé</span>
+        </div>
+        <a class="nav-link" href="/admin">Espace organisateur</a>
+      </div>
+
+      <div class="container hero">
+        <div class="hero__copy">
+          <h1>Partagez le voyage, vibrez ensemble</h1>
+          <p>
+            Matchs, concerts, city-trips et expériences immersives au départ de Bordeaux. Choisissez vos options, invitez votre
+            équipe et ne payez qu’une fois le seuil confirmé.
+          </p>
+          <div class="hero__stats">
+            <div class="hero-stat">
+              <span class="hero-stat__value" id="stat-published">0</span>
+              <span class="hero-stat__label">Évènements ouverts</span>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat__value" id="stat-progress">0%</span>
+              <span class="hero-stat__label">Seuil moyen atteint</span>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat__value" id="stat-travellers">0</span>
+              <span class="hero-stat__label">Voyageurs pré-inscrits</span>
+            </div>
+          </div>
+        </div>
+        <div class="hero__panel">
+          <h2 style="margin-top: 0; font-size: 1.4rem;">Construisez votre départ</h2>
+          <div class="filter-panel">
+            <div class="filter-panel__row">
+              <div class="field">
+                <label for="search">Destination</label>
+                <input type="search" id="search" placeholder="Paris, Lisbonne, rugby…" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="category">Catégorie</label>
+                <select id="category">
+                  <option value="all">Toutes</option>
+                  <option value="Sport">Sport</option>
+                  <option value="Concert">Concert</option>
+                  <option value="City-Trip">City-Trip</option>
+                </select>
+              </div>
+            </div>
+            <div class="filter-panel__row">
+              <div class="field">
+                <label for="transport">Transport</label>
+                <select id="transport">
+                  <option value="all">Peu importe</option>
+                  <option value="bus">Bus</option>
+                  <option value="train">Train</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="from-date">À partir du</label>
+                <input type="date" id="from-date" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="container">
+        <div id="events-grid" class="events-grid" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-grid">
+        <div>
+          <h3>EventGo</h3>
+          <p>Des départs partagés pour vivre les plus belles émotions ensemble, au départ de Bordeaux et bientôt d’autres villes.</p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p>Email : <a href="mailto:hello@eventgo.fr">hello@eventgo.fr</a></p>
+          <p>Tel : +33 5 56 00 00 00</p>
+        </div>
+        <div>
+          <h4>Légal</h4>
+          <p><a href="#">Mentions légales</a></p>
+          <p><a href="#">Politique de confidentialité</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <div id="dialog-backdrop" class="dialog-backdrop" aria-hidden="true">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <div class="dialog__header">
+          <div>
+            <span class="badge-chip" id="dialog-status"></span>
+            <h2 id="dialog-title" style="margin: 0.35rem 0 0;">Pré-inscription</h2>
+            <p id="dialog-dates" style="margin: 0.35rem 0 0; color: var(--text-muted);"></p>
+          </div>
+          <button class="close-btn" aria-label="Fermer" data-close-dialog>&times;</button>
+        </div>
+        <div class="dialog__body">
+          <form id="pre-registration-form">
+            <fieldset>
+              <legend>Choisissez votre formule</legend>
+              <label>
+                <span>Billet seul</span>
+                <input type="radio" name="plan" value="event_only" checked />
+              </label>
+              <label>
+                <span>Transport seul</span>
+                <input type="radio" name="plan" value="transport_only" />
+              </label>
+              <label>
+                <span>Pack (Billet + Transport)</span>
+                <input type="radio" name="plan" value="pack" />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Transport</legend>
+              <div id="transport-options" class="form-grid"></div>
+            </fieldset>
+
+            <div class="form-grid two-cols">
+              <label>
+                Point de ramassage
+                <select id="pickup" name="pickup"></select>
+              </label>
+              <label>
+                Quantité
+                <input id="qty" name="qty" type="number" min="1" value="1" />
+              </label>
+            </div>
+
+            <fieldset>
+              <legend>Nuitées & add-ons</legend>
+              <div id="addons-options" class="form-grid"></div>
+            </fieldset>
+
+            <div class="form-grid two-cols">
+              <label>
+                Nom complet
+                <input type="text" name="fullName" placeholder="Prénom Nom" required />
+              </label>
+              <label>
+                Email
+                <input type="email" name="email" placeholder="vous@example.com" required />
+              </label>
+            </div>
+
+            <label style="display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+              <input type="checkbox" name="consent" required />
+              <span>
+                J’accepte d’être recontacté(e) pour confirmer ma pré-inscription et procéder au paiement lorsque le minimum est atteint.
+              </span>
+            </label>
+
+            <div class="captcha-wrapper">
+              <div class="h-captcha" data-sitekey="b914ec9c-9dba-4442-ad12-2cbe15fc6044"></div>
+              <p class="help-text">
+                Ce contrôle nous aide à éviter les envois automatisés. Merci de compléter le Captcha avant de valider votre demande.
+              </p>
+            </div>
+
+            <div id="form-feedback" role="alert"></div>
+
+            <div style="display: flex; gap: 0.8rem; flex-wrap: wrap;">
+              <button type="submit" class="button">Valider la pré-inscription</button>
+              <button type="button" class="button ghost" data-close-dialog>Annuler</button>
+            </div>
+          </form>
+          <aside class="summary-card">
+            <div>
+              <h3 style="margin: 0; font-size: 1.1rem;">Votre sélection</h3>
+              <p id="summary-title" style="margin: 0.35rem 0 0; color: rgba(226, 232, 240, 0.75);"></p>
+            </div>
+            <div class="summary-line">
+              <span>Plan</span>
+              <span id="summary-plan"></span>
+            </div>
+            <div class="summary-line">
+              <span>Participants</span>
+              <span id="summary-qty"></span>
+            </div>
+            <div class="summary-line">
+              <span>Transport</span>
+              <span id="summary-transport"></span>
+            </div>
+            <div class="summary-line">
+              <span>Nuitées & options</span>
+              <span id="summary-addons"></span>
+            </div>
+            <div class="summary-line">
+              <span>Prix / pers.</span>
+              <span id="summary-price"></span>
+            </div>
+            <div class="summary-line summary-total">
+              <span>Total estimé</span>
+              <span id="summary-total"></span>
+            </div>
+            <p class="alert warning" style="margin: 0;">
+              Aucun paiement n’est demandé maintenant. Dès activation de Stripe, vous serez redirigé automatiquement vers le règlement
+              sécurisé.
+            </p>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
+    <script type="module" src="assets/js/main.js"></script>
+  </body>
+</html>
