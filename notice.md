@@ -4,19 +4,19 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique, 
 
 ## 1. Contenu du livrable
 
-- `index.html` : catalogue public avec filtres, fiches d’évènements, modal de pré-inscription et widget hCaptcha intégré.
-- `admin.html` : back-office simulé avec authentification factice, suivi des pré-inscriptions et export CSV.
-- `assets/css/styles.css` : design system commun client/admin.
-- `assets/js/data.js` : données de démonstration (évènements, paramètres).
-- `assets/js/main.js` : logique front (calculs de prix, stockage local, affichage modal).
-- `assets/js/admin.js` : logique back-office (CRUD localStorage, exports, statuts).
+- `public/index.html` : catalogue public avec filtres, fiches d’évènements, modal de pré-inscription et widget hCaptcha intégré.
+- `public/admin.html` : back-office simulé avec authentification factice, suivi des pré-inscriptions et export CSV.
+- `public/assets/css/styles.css` : design system commun client/admin.
+- `public/assets/js/data.js` : données de démonstration (évènements, paramètres).
+- `public/assets/js/main.js` : logique front (calculs de prix, stockage local, affichage modal).
+- `public/assets/js/admin.js` : logique back-office (CRUD localStorage, exports, statuts).
+- `vercel.json` : configuration de déploiement (désactive l’installation des dépendances et pointe vers `public/`).
 
 ## 2. Mise en ligne sur Vercel
 
 1. Importer le repo sur Vercel.
-2. Choisir l’option **Static HTML** (pas de build).
-3. Déployer : Vercel servira automatiquement `index.html` et `admin.html`.
-4. Créer éventuellement un redirect `/admin` → `/admin.html` dans la configuration Vercel pour simplifier l’accès.
+2. Laisser la configuration par défaut : `vercel.json` impose `installCommand = ""`, `buildCommand = ""` et `outputDirectory = public`.
+3. Déployer : Vercel sert automatiquement `public/index.html` et `public/admin.html` ; la route `/admin` est déjà réécrite vers `/admin.html`.
 
 ## 3. Fonctionnement courant
 

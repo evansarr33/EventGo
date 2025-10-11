@@ -6,14 +6,18 @@ Projet front-end statique publié sur Vercel pour présenter le concept EventGo 
 
 ```
 EventGo/
-├── index.html          # Catalogue public avec filtres et modal de pré-inscription
-├── admin.html          # Back-office simulé (login factice, dashboard, exports)
-└── assets/
-    ├── css/styles.css  # Design system minimal inspiré du brief (cards, boutons, tableaux)
-    └── js/
-        ├── data.js     # Jeux de données de démonstration + paramètres par défaut
-        ├── main.js     # Logique côté client (filtres, modal, calculs de prix, stockage local)
-        └── admin.js    # Logique du back-office (CRUD en localStorage, exports CSV)
+├── public/
+│   ├── index.html          # Catalogue public avec filtres et modal de pré-inscription
+│   ├── admin.html          # Back-office simulé (login factice, dashboard, exports)
+│   └── assets/
+│       ├── css/styles.css  # Design system minimal inspiré du brief (cards, boutons, tableaux)
+│       └── js/
+│           ├── data.js     # Jeux de données de démonstration + paramètres par défaut
+│           ├── main.js     # Logique côté client (filtres, modal, calculs de prix, stockage local)
+│           └── admin.js    # Logique du back-office (CRUD en localStorage, exports CSV)
+├── notice.md               # Synthèse des fonctionnalités et TODO restants
+├── README.md               # Ce document
+└── vercel.json             # Configuration Vercel (build désactivé, redirection /admin)
 ```
 
 Aucune dépendance NPM : le site est prêt à être déployé tel quel sur Vercel (framework « Static HTML »).
@@ -49,10 +53,9 @@ Aucune dépendance NPM : le site est prêt à être déployé tel quel sur Verce
 
 ## Déploiement sur Vercel
 
-1. Créez un nouveau projet Vercel et importez ce dépôt.
-2. Sélectionnez « Autres » puis « Static HTML » lors de la configuration.
-3. Laissez la commande de build vide et le dossier de sortie sur `.` (racine).
-4. Déployez : Vercel servira directement `index.html` et `admin.html`.
+1. Importez ce dépôt dans un nouveau projet Vercel.
+2. La présence de `vercel.json` désactive automatiquement `npm install`/`npm run build` et indique que la sortie se trouve dans `public/`.
+3. Déployez : Vercel expose `index.html`, `admin.html` et l’ensemble du dossier `assets/`. L’URL `/admin` est réécrite vers `/admin.html`.
 
 ## Étapes suivantes pour passer en production
 
