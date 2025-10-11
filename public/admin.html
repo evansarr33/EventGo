@@ -40,9 +40,10 @@
       <aside class="admin-sidebar">
         <div class="admin-sidebar__brand">EventGo Ops</div>
         <div class="admin-sidebar__links">
-          <button class="sidebar-link active" data-tab="dashboard">Tableau de bord</button>
-          <button class="sidebar-link" data-tab="events">Évènements & nuitées</button>
-          <button class="sidebar-link" data-tab="registrations">Pré-inscriptions</button>
+          <button class="sidebar-link active" data-tab="dashboard">Accueil & KPIs</button>
+          <button class="sidebar-link" data-tab="events">Annonces & programmes</button>
+          <button class="sidebar-link" data-tab="clients">Clients & fidélité</button>
+          <button class="sidebar-link" data-tab="registrations">Support & pré-inscriptions</button>
           <button class="sidebar-link" data-tab="settings">Paramètres</button>
         </div>
         <button id="logout-btn" class="nav-link" style="margin-top: auto;">Déconnexion</button>
@@ -50,17 +51,35 @@
       <div class="admin-main">
         <header class="admin-header">
           <div class="admin-header__title">
-            <h1 id="admin-title">Tableau de bord</h1>
-            <p>Suivez vos évènements en direct depuis Supabase & Stripe.</p>
+            <h1 id="admin-title">Accueil & KPIs</h1>
+            <p>Pilotez les départs 100% EventGo : supervision, fidélité et paiements.</p>
           </div>
         </header>
 
         <div class="tab-panels">
           <section data-tab-panel="dashboard">
+            <div class="admin-metrics">
+              <article class="metric-card">
+                <span class="metric-label">Annonces actives</span>
+                <strong id="metric-active-events">0</strong>
+              </article>
+              <article class="metric-card">
+                <span class="metric-label">Remplissage moyen</span>
+                <strong id="metric-avg-fill">0%</strong>
+              </article>
+              <article class="metric-card">
+                <span class="metric-label">Clients fidélité</span>
+                <strong id="metric-loyalty-clients">0</strong>
+              </article>
+              <article class="metric-card">
+                <span class="metric-label">Mode accompagné</span>
+                <strong id="metric-accompagne">0</strong>
+              </article>
+            </div>
             <div class="admin-card">
               <div class="admin-card__header">
                 <h2>Vue générale</h2>
-                <p>Synchronisé en temps réel avec Supabase</p>
+                <p>Suivi des annonces EventGo et des seuils à atteindre</p>
               </div>
               <table class="table">
                 <thead>
@@ -104,6 +123,13 @@
                   <label>
                     Date de fin
                     <input type="date" name="endDate" />
+                  </label>
+                  <label>
+                    Mode de supervision
+                    <select name="supervisionMode">
+                      <option value="accompagne">Accompagné EventGo</option>
+                      <option value="autonomie">En autonomie encadrée</option>
+                    </select>
                   </label>
                   <label>
                     Catégorie
@@ -200,10 +226,31 @@
             </div>
           </section>
 
+          <section data-tab-panel="clients" hidden>
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2>Clients & fidélité</h2>
+                <p>Suivez l’activation du programme et les points acquis.</p>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Nom</th>
+                    <th>Email</th>
+                    <th>Fidélité</th>
+                    <th>Points</th>
+                    <th>Mise à jour</th>
+                  </tr>
+                </thead>
+                <tbody id="clients-table"></tbody>
+              </table>
+            </div>
+          </section>
+
           <section data-tab-panel="registrations" hidden>
             <div class="admin-card">
               <div class="admin-card__header">
-                <h2>Pré-inscriptions collectées</h2>
+                <h2>Support & pré-inscriptions</h2>
                 <button id="export-btn" class="button ghost">Exporter en CSV</button>
               </div>
               <table class="table">
@@ -217,6 +264,7 @@
                     <th>Options</th>
                     <th>Places</th>
                     <th>Total estimé</th>
+                    <th>Assurance</th>
                     <th>Statut</th>
                   </tr>
                 </thead>

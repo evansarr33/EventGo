@@ -49,9 +49,15 @@ function formatCurrency(value) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value || 0));
 }
 
+function supervisionLabel(mode) {
+  if (mode === 'autonomie') return 'En autonomie';
+  if (mode === 'accompagne') return 'Accompagné par EventGo';
+  return 'Encadrement à préciser';
+}
+
 function computeEventRange(event, nights) {
-  const start = event?.date || null;
-  let end = start;
+  const start = event?.start_date || event?.date || null;
+  let end = event?.end_date || start;
   if (nights?.length) {
     const sorted = nights
       .map((night) => night.key?.replace('night-', ''))
@@ -169,7 +175,9 @@ function renderTracking(data) {
   const { start, end } = computeEventRange(event, nights);
 
   document.querySelector('#tracking-event-title').textContent = event?.title || 'Évènement à venir';
-  document.querySelector('#tracking-event-dates').textContent = formatRange(start, end);
+  document.querySelector('#tracking-event-dates').textContent = `${formatRange(start, end)} · ${supervisionLabel(
+    event?.supervision_mode
+  )}`;
   document.querySelector('#tracking-reference').textContent = data.id;
   document.querySelector('#tracking-status').textContent = statusLabels[data.status] || data.status;
   document.querySelector('#tracking-updated').textContent = formatDate(data.updated_at || data.created_at);
@@ -179,6 +187,13 @@ function renderTracking(data) {
   document.querySelector('#tracking-pickup').textContent = mapPickup(data.pickup_key, event);
   document.querySelector('#tracking-addons').textContent = mapAddons(parseAddons(data.selected_addons), event);
   document.querySelector('#tracking-total').textContent = formatCurrency(data.estimated_total);
+  document.querySelector('#tracking-insurance').textContent =
+    data.insurance_option === 'full'
+      ? 'Totale 35% — remboursement 100% pour tout motif'
+      : 'Partielle 25% — accident, hospitalisation, convocation';
+  document.querySelector('#tracking-loyalty').textContent = data.loyalty_opt_in
+    ? 'Activé — points crédités après paiement'
+    : 'Non activé';
   document.querySelector('#tracking-next-steps').textContent = statusMessages[data.status] || '';
   document.querySelector('#tracking-hint').textContent = hintMessages[data.status] || '';
 
@@ -202,8 +217,8 @@ async function lookup(reference, email) {
   let query = supabase
     .from('pre_registrations')
     .select(
-      `id,status,qty,plan,transport_key,pickup_key,selected_addons,estimated_total,created_at,updated_at,payment_intent_id,
-       events(id,title,city,date,status,min_to_confirm,max_seats,base_price,description,
+      `id,status,qty,plan,transport_key,pickup_key,selected_addons,estimated_total,created_at,updated_at,payment_intent_id,insurance_option,insurance_amount,base_subtotal,loyalty_opt_in,
+       events(id,title,city,date,start_date,end_date,status,min_to_confirm,max_seats,base_price,description,supervision_mode,
               event_transports(key,label),pickup_points(key,label),event_addons(key,label,price))`
     )
     .ilike('email', normalizedEmail);

@@ -12,7 +12,10 @@ const state = {
   selectedEvent: null,
   loading: true,
   error: null,
-  deepLinkId: null
+  deepLinkId: null,
+  session: null,
+  profile: null,
+  authReady: false
 };
 
 function formatDate(date, options = {}) {
@@ -44,8 +47,18 @@ function formatRange(start, end) {
   })}`;
 }
 
+function supervisionLabel(mode) {
+  if (mode === 'autonomie') return 'En autonomie';
+  return 'Accompagné par EventGo';
+}
+
 function formatCurrency(value) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value || 0));
+}
+
+function roundAmount(value) {
+  const numeric = Number(value || 0);
+  return Math.round((numeric + Number.EPSILON) * 100) / 100;
 }
 
 function slugify(text) {
@@ -107,8 +120,21 @@ function normalizeEvent(raw) {
       type: 'addon'
     }));
 
-  const startDate = raw.date;
-  let endDate = startDate;
+  const itinerary = Array.isArray(raw.event_itinerary_days)
+    ? raw.event_itinerary_days
+        .slice()
+        .sort((a, b) => Number(a.day_index) - Number(b.day_index))
+        .map((day) => ({
+          id: day.id,
+          index: Number(day.day_index || 0),
+          title: day.title,
+          summary: day.summary,
+          date: day.date
+        }))
+    : [];
+
+  const startDate = raw.start_date || raw.date;
+  let endDate = raw.end_date || startDate;
   if (nights.length > 0) {
     const latestNight = nights
       .map((night) => night.date)
@@ -135,10 +161,13 @@ function normalizeEvent(raw) {
     maxSeats: raw.max_seats,
     basePrice: Number(raw.base_price || 0),
     status: raw.status,
+    supervisionMode: raw.supervision_mode || 'accompagne',
+    organizerLabel: raw.organizer_label || 'EventGo',
     transports,
     pickupPoints,
     nights,
     addons: extras,
+    itinerary,
     options: [...nights, ...extras],
     stats: {
       pending: 0,
@@ -178,7 +207,8 @@ async function fetchEvents() {
   const { data, error } = await supabase
     .from('events')
     .select(
-      `id,title,city,date,category,image_url,description,min_to_confirm,max_seats,base_price,status,
+      `id,title,city,start_date,date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
+       event_itinerary_days(id,day_index,title,summary,date),
        event_transports(id,key,label,price),
        pickup_points(id,key,label),
        event_addons(id,key,label,price)`
@@ -265,6 +295,16 @@ function filteredEvents() {
 
 function createTimeline(event) {
   const nodes = [];
+  if (event.itinerary && event.itinerary.length > 0) {
+    event.itinerary.forEach((step) => {
+      nodes.push({
+        title: step.title,
+        caption: step.date
+          ? `${formatDate(step.date, { weekday: 'long', day: '2-digit', month: 'long' })} — ${step.summary || 'Programme détaillé à venir'}`
+          : step.summary || 'Programme détaillé à venir'
+      });
+    });
+  }
   event.nights.forEach((night) => {
     nodes.push({
       title: night.label,
@@ -321,23 +361,25 @@ function renderEvents() {
     const card = document.createElement('article');
     card.className = 'event-card';
     card.innerHTML = `
-      <div class="event-card__media">
-        <img src="${
-          event.image || 'https://images.unsplash.com/photo-1489515217757-5fd1be406fef?auto=format&fit=crop&w=1200&q=80'
-        }" alt="${event.title}" />
-        <div class="event-card__labels">
-          <span class="badge badge--category">${event.category}</span>
-          <span class="badge ${event.status === 'confirmed' ? 'badge--status' : 'badge--warning'}">${event.status}</span>
-        </div>
-      </div>
-      <div class="event-card__body">
-        <div class="event-card__header">
-          <h3 class="event-card__title">${event.title}</h3>
-          <div class="event-card__meta">
-            <span>📍 ${event.city}</span>
-            <span>🗓️ ${formatRange(event.startDate, event.endDate)}</span>
+        <div class="event-card__media">
+          <img src="${
+            event.image || 'https://images.unsplash.com/photo-1489515217757-5fd1be406fef?auto=format&fit=crop&w=1200&q=80'
+          }" alt="${event.title}" />
+          <div class="event-card__labels">
+            <span class="badge badge--category">${event.category}</span>
+            <span class="badge ${event.status === 'confirmed' ? 'badge--status' : 'badge--warning'}">${event.status}</span>
+            <span class="badge badge--organizer">${supervisionLabel(event.supervisionMode)}</span>
           </div>
         </div>
+        <div class="event-card__body">
+          <div class="event-card__header">
+            <h3 class="event-card__title">${event.title}</h3>
+            <div class="event-card__meta">
+              <span>📍 ${event.city}</span>
+              <span>🗓️ ${formatRange(event.startDate, event.endDate)}</span>
+              <span>🏷️ ${event.organizerLabel}</span>
+            </div>
+          </div>
         <p class="event-card__description">${event.description}</p>
         ${
           timeline.length > 0
@@ -458,23 +500,28 @@ function configurePickupSelect(event) {
   select.disabled = false;
 }
 
-function calculatePricing(event, plan, transportKey, addonsKeys, qty) {
+function calculatePricing(event, plan, transportKey, addonsKeys, qty, insuranceOption = 'partial') {
   const transport = event.transports.find((item) => item.key === transportKey);
   const addons = event.options.filter((item) => addonsKeys.includes(item.key));
 
   let perPerson = 0;
-  if (plan === 'event_only') perPerson += event.basePrice;
-  if (plan === 'transport_only' && transport) perPerson += transport.price;
+  if (plan === 'event_only') perPerson += Number(event.basePrice || 0);
+  if (plan === 'transport_only' && transport) perPerson += Number(transport.price || 0);
   if (plan === 'pack') {
-    perPerson += event.basePrice;
-    if (transport) perPerson += transport.price;
+    perPerson += Number(event.basePrice || 0);
+    if (transport) perPerson += Number(transport.price || 0);
   }
   addons.forEach((addon) => {
-    perPerson += addon.price;
+    perPerson += Number(addon.price || 0);
   });
 
-  const total = perPerson * qty;
-  return { perPerson, total, addons, transport };
+  perPerson = roundAmount(perPerson);
+  const subtotal = roundAmount(perPerson * qty);
+  const insuranceRate = insuranceOption === 'full' ? 0.35 : 0.25;
+  const insuranceAmount = roundAmount(subtotal * insuranceRate);
+  const total = roundAmount(subtotal + insuranceAmount);
+
+  return { perPerson, subtotal, total, addons, transport, insuranceRate, insuranceAmount };
 }
 
 function getFormState() {
@@ -485,7 +532,10 @@ function getFormState() {
   const pickup = form.pickup.value;
   const qty = Number(form.qty.value || 1);
   const addons = Array.from(form.querySelectorAll('input[name="addon"]:checked')).map((input) => input.value);
-  return { plan, transport, pickup, qty, addons };
+  const insuranceInput = form.querySelector('input[name="insurance"]:checked');
+  const insurance = insuranceInput ? insuranceInput.value : 'partial';
+  const loyalty = Boolean(form.querySelector('#loyalty-optin')?.checked);
+  return { plan, transport, pickup, qty, addons, insurance, loyalty };
 }
 
 function summarizeAddons(addons) {
@@ -500,8 +550,8 @@ function summarizeAddons(addons) {
 
 function updateSummary() {
   if (!state.selectedEvent) return;
-  const { plan, transport, qty, addons } = getFormState();
-  const pricing = calculatePricing(state.selectedEvent, plan, transport, addons, qty);
+  const { plan, transport, qty, addons, insurance } = getFormState();
+  const pricing = calculatePricing(state.selectedEvent, plan, transport, addons, qty, insurance);
 
   document.querySelector('#summary-title').textContent = state.selectedEvent.title;
   document.querySelector('#summary-plan').textContent =
@@ -510,7 +560,164 @@ function updateSummary() {
   document.querySelector('#summary-transport').textContent = pricing.transport ? pricing.transport.label : '—';
   document.querySelector('#summary-addons').textContent = summarizeAddons(pricing.addons);
   document.querySelector('#summary-price').textContent = formatCurrency(pricing.perPerson);
+  document.querySelector('#summary-insurance').textContent = `${Math.round(pricing.insuranceRate * 100)}% · ${formatCurrency(
+    pricing.insuranceAmount
+  )}`;
   document.querySelector('#summary-total').textContent = formatCurrency(pricing.total);
+}
+
+function updateAccountIndicator() {
+  const emailEl = document.querySelector('#account-email');
+  if (emailEl) {
+    emailEl.textContent = state.session?.user?.email || '—';
+  }
+  const loyaltyCheckbox = document.querySelector('#loyalty-optin');
+  if (loyaltyCheckbox && state.session) {
+    loyaltyCheckbox.disabled = false;
+    loyaltyCheckbox.checked = Boolean(state.profile?.loyalty_opt_in);
+  } else if (loyaltyCheckbox && !state.session) {
+    loyaltyCheckbox.checked = false;
+    loyaltyCheckbox.disabled = true;
+  }
+}
+
+function toggleDialogAuth() {
+  const authStep = document.querySelector('#auth-step');
+  const preStep = document.querySelector('#pre-registration-step');
+  const summaryCard = document.querySelector('.summary-card');
+  if (!authStep || !preStep) return;
+
+  if (!state.session) {
+    authStep.hidden = false;
+    preStep.hidden = true;
+    summaryCard?.classList.add('summary-card--muted');
+  } else {
+    authStep.hidden = true;
+    preStep.hidden = false;
+    summaryCard?.classList.remove('summary-card--muted');
+  }
+}
+
+async function ensureProfile(session, overrides = {}) {
+  if (!session?.user) {
+    state.profile = null;
+    return null;
+  }
+  const userId = session.user.id;
+  const { data: existingRows, error } = await supabase
+    .from('client_profiles')
+    .select('*')
+    .eq('id', userId)
+    .limit(1);
+
+  if (error) {
+    console.error('Erreur profil client', error);
+  }
+
+  let profile = existingRows?.[0] || null;
+  const baseFullName =
+    overrides.full_name || session.user.user_metadata?.fullName || session.user.user_metadata?.full_name || null;
+
+  if (!profile) {
+    const insertPayload = {
+      id: userId,
+      email: session.user.email,
+      full_name: baseFullName,
+      loyalty_opt_in: overrides.loyalty_opt_in ?? false
+    };
+    const { data: created, error: insertError } = await supabase.from('client_profiles').insert(insertPayload).select('*').single();
+    if (!insertError) {
+      profile = created;
+    }
+  } else if (Object.keys(overrides).length > 0) {
+    const { data: updated, error: updateError } = await supabase
+      .from('client_profiles')
+      .update(overrides)
+      .eq('id', userId)
+      .select('*')
+      .single();
+    if (!updateError) {
+      profile = updated;
+    }
+  }
+
+  state.profile = profile;
+  updateAccountIndicator();
+  return profile;
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const form = event.target;
+  const feedback = document.querySelector('#auth-feedback');
+  feedback.className = '';
+  feedback.textContent = '';
+
+  const email = form.email.value.trim();
+  const password = form.password.value;
+
+  if (!email || !password) {
+    feedback.className = 'alert danger';
+    feedback.textContent = 'Email et mot de passe requis.';
+    return;
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    feedback.className = 'alert danger';
+    feedback.textContent = "Identifiants invalides ou compte inexistant.";
+    return;
+  }
+
+  state.session = data.session;
+  await ensureProfile(data.session);
+  feedback.className = 'alert success';
+  feedback.textContent = 'Connexion réussie. Vous pouvez finaliser votre pré-inscription.';
+  toggleDialogAuth();
+  updateSummary();
+}
+
+async function handleSignup(event) {
+  event.preventDefault();
+  const form = event.target;
+  const feedback = document.querySelector('#auth-feedback');
+  feedback.className = '';
+  feedback.textContent = '';
+
+  const fullName = form.fullName.value.trim();
+  const email = form.email.value.trim();
+  const password = form.password.value;
+
+  if (!fullName || !email || !password) {
+    feedback.className = 'alert danger';
+    feedback.textContent = 'Merci de remplir tous les champs pour créer votre compte.';
+    return;
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { full_name: fullName } }
+  });
+
+  if (error) {
+    feedback.className = 'alert danger';
+    feedback.textContent = error.message || 'Impossible de créer le compte pour le moment.';
+    return;
+  }
+
+  if (!data.session) {
+    feedback.className = 'alert warning';
+    feedback.textContent = 'Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse avant de poursuivre.';
+    return;
+  }
+
+  state.session = data.session;
+  await ensureProfile(data.session, { full_name: fullName });
+  feedback.className = 'alert success';
+  feedback.textContent = 'Compte créé et connecté. Vous pouvez sélectionner vos options.';
+  toggleDialogAuth();
+  updateSummary();
 }
 
 function enforcePlanAvailability(event) {
@@ -544,13 +751,21 @@ function showDialog(event) {
   form.reset();
 
   document.querySelector('#dialog-title').textContent = `Pré-inscription — ${event.title}`;
-  document.querySelector('#dialog-status').textContent = `${event.city} → ${event.category}`;
+  document.querySelector('#dialog-status').textContent = `${event.city} · ${event.category} · ${supervisionLabel(
+    event.supervisionMode
+  )}`;
   document.querySelector('#dialog-dates').textContent = `${formatRange(event.startDate, event.endDate)} · Min ${event.minToConfirm} / Max ${event.maxSeats}`;
 
   enforcePlanAvailability(event);
   renderTransports(event);
   renderAddons(event);
   configurePickupSelect(event);
+  toggleDialogAuth();
+  updateAccountIndicator();
+  const loyaltyCheckbox = form.querySelector('#loyalty-optin');
+  if (loyaltyCheckbox) {
+    loyaltyCheckbox.checked = Boolean(state.profile?.loyalty_opt_in);
+  }
   updateSummary();
 
   document.querySelector('#form-feedback').innerHTML = '';
@@ -568,6 +783,10 @@ function validateForm() {
   const { plan, transport, qty } = getFormState();
   const errors = [];
 
+  if (!state.session) {
+    errors.push('Merci de vous connecter à votre compte EventGo pour poursuivre.');
+  }
+
   if (plan !== 'event_only' && !transport) {
     errors.push('Merci de sélectionner une option de transport.');
   }
@@ -578,10 +797,6 @@ function validateForm() {
 
   if (!form.fullName.value.trim()) {
     errors.push('Le nom complet est requis.');
-  }
-
-  if (!form.email.value.trim()) {
-    errors.push('L’email est requis.');
   }
 
   if (!form.consent.checked) {
@@ -644,21 +859,27 @@ async function handleSubmit(event) {
     return;
   }
 
-  const { plan, transport, pickup, qty, addons } = getFormState();
-  const pricing = calculatePricing(state.selectedEvent, plan, transport, addons, qty);
+  const { plan, transport, pickup, qty, addons, insurance, loyalty } = getFormState();
+  const pricing = calculatePricing(state.selectedEvent, plan, transport, addons, qty, insurance);
+  const session = state.session;
   const submitButton = form.querySelector('button[type="submit"]');
   submitButton.disabled = true;
   submitButton.textContent = 'Envoi en cours…';
 
   const payload = {
     event_id: state.selectedEvent.id,
-    email: form.email.value.trim(),
+    user_id: session?.user?.id || null,
+    email: session?.user?.email || '',
     full_name: form.fullName.value.trim(),
     plan,
     transport_key: plan === 'event_only' ? null : transport || null,
     pickup_key: pickup || null,
     qty,
     selected_addons: addons,
+    loyalty_opt_in: loyalty,
+    insurance_option: insurance,
+    base_subtotal: pricing.subtotal,
+    insurance_amount: pricing.insuranceAmount,
     estimated_total: pricing.total,
     status: 'pending'
   };
@@ -679,11 +900,21 @@ async function handleSubmit(event) {
     return;
   }
 
+  if (loyalty && state.profile && !state.profile.loyalty_opt_in && session?.user?.id) {
+    await supabase
+      .from('client_profiles')
+      .update({ loyalty_opt_in: true })
+      .eq('id', session.user.id);
+    await ensureProfile(session);
+  }
+
   feedback.className = 'alert success';
   if (inserted?.id) {
     const reference = inserted.id;
     feedback.innerHTML =
-      `<strong>Pré-inscription enregistrée !</strong><br />Référence dossier : <code>${reference}</code><br />Conservez cette référence pour consulter votre suivi et partager le lien de paiement lorsqu’il sera disponible.`;
+      `<strong>Pré-inscription enregistrée !</strong><br />Référence dossier : <code>${reference}</code><br />Assurance sélectionnée : ${
+        insurance === 'full' ? 'Totale 35%' : 'Partielle 25%'
+      }. Retrouvable depuis votre espace client.`;
   } else {
     feedback.textContent =
       'Pré-inscription enregistrée ! Nous vous contactons par email dès que le minimum est atteint pour finaliser le paiement.';
@@ -696,6 +927,10 @@ async function handleSubmit(event) {
   renderTransports(state.selectedEvent);
   renderAddons(state.selectedEvent);
   configurePickupSelect(state.selectedEvent);
+  if (state.profile?.loyalty_opt_in) {
+    const loyaltyCheckbox = form.querySelector('#loyalty-optin');
+    if (loyaltyCheckbox) loyaltyCheckbox.checked = true;
+  }
   updateSummary();
   await refreshEventStats(state.selectedEvent.id);
 }
@@ -740,7 +975,18 @@ function setupDialog() {
 
   const form = document.querySelector('#pre-registration-form');
   form.addEventListener('change', updateSummary);
+  form.addEventListener('input', updateSummary);
   form.addEventListener('submit', handleSubmit);
+
+  const loginForm = document.querySelector('#auth-login-form');
+  const signupForm = document.querySelector('#auth-signup-form');
+  loginForm?.addEventListener('submit', handleLogin);
+  signupForm?.addEventListener('submit', handleSignup);
+
+  const switchAccountBtn = document.querySelector('#switch-account');
+  switchAccountBtn?.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+  });
 }
 
 function setupCards() {
@@ -756,10 +1002,39 @@ function setupCards() {
   });
 }
 
+async function bootstrapAuth() {
+  const { data } = await supabase.auth.getSession();
+  state.session = data.session;
+  state.authReady = true;
+  if (state.session) {
+    await ensureProfile(state.session);
+  } else {
+    state.profile = null;
+    updateAccountIndicator();
+  }
+  toggleDialogAuth();
+}
+
+function registerAuthListener() {
+  supabase.auth.onAuthStateChange(async (_event, session) => {
+    state.session = session;
+    if (session) {
+      await ensureProfile(session);
+    } else {
+      state.profile = null;
+      updateAccountIndicator();
+    }
+    toggleDialogAuth();
+    updateSummary();
+  });
+}
+
 async function initialize() {
   setupFilters();
   setupDialog();
   setupCards();
+  await bootstrapAuth();
+  registerAuthListener();
   const params = new URLSearchParams(window.location.search);
   const deepLinkId = params.get('eventId');
   if (deepLinkId) {

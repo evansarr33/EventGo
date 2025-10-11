@@ -7,24 +7,27 @@ Projet front-end HTML/JS déployé sur Vercel, entièrement connecté à Supabas
 ```
 EventGo/
 ├── public/
-│   ├── index.html          # Catalogue public avec filtres et modal de pré-inscription
-│   ├── admin.html          # Back-office connecté (auth Supabase, dashboard, exports)
+│   ├── index.html          # Catalogue public avec filtres et modal de pré-inscription connectée au compte client
+│   ├── admin.html          # Back-office connecté (auth Supabase, dashboard, modules d'annonces & support)
 │   ├── experiences.html    # Page « Expériences » avec filtre avancé et stats globales
 │   ├── comment-ca-marche.html # Parcours détaillé & FAQ
 │   ├── entreprises.html    # Offre B2B / CE / agences
 │   ├── contact.html        # Formulaire de mise en relation + programme partenaires
-│   └── suivi.html          # Suivi client (statut des pré-inscriptions)
+│   ├── suivi.html          # Suivi client (statut des pré-inscriptions)
+│   └── espace-client.html  # Portail client (auth, voyages, fidélité, messagerie)
 │   └── assets/
 │       ├── css/styles.css  # Design system minimal inspiré du brief (cards, boutons, tableaux)
 │       └── js/
 │           ├── supabaseClient.js # Client Supabase mutualisé (createClient via CDN)
 │           ├── settings.js       # Paramètres statiques (deadline, contact, clé Stripe publique)
-│           ├── main.js           # Logique catalogue : filtres, modal, calculs de prix, appels Supabase
-│           ├── admin.js          # Back-office connecté : Auth Supabase, CRUD complet, exports CSV
+│           ├── main.js           # Logique catalogue : filtres, modal, calculs de prix/assurance, appels Supabase
+│           ├── admin.js          # Back-office : Auth Supabase, modules annonces/clients/support, exports
 │           ├── experiences.js    # Catalogue secondaire filtré + statistiques globales
 │           ├── tracking.js       # Page de suivi client (lookup Supabase + timeline)
 │           ├── contact.js        # Traitement du formulaire de contact côté navigateur
+│           ├── client.js         # Portail client : inscription, voyages, fidélité, messagerie
 │           └── site.js           # Comportements communs (navigation responsive, liens actifs)
+├── supabase-schema.sql      # Script SQL de référence pour la base (évènements, clients, support, fidélité)
 ├── notice.md               # Synthèse des fonctionnalités et TODO restants
 ├── README.md               # Ce document
 └── vercel.json             # Configuration Vercel (build désactivé, redirection /admin)
@@ -36,52 +39,56 @@ Toujours aucune dépendance NPM : tout est piloté côté navigateur avec des mo
 
 ### Côté client
 
-- Navigation unifiée (menu desktop + burger mobile) reliant toutes les rubriques clés : catalogue, expériences, fonctionnement, offres entreprises, contact et suivi client.
-- Page d’accueil premium (hero gradient, statistiques live, témoignages, CTA suivi) avec filtres instantanés connectés à Supabase.
-- Cartes évènementielles multi-jours : affichage des dates « Du… au… », progression vers le seuil, places restantes et timeline des nuitées/add-ons.
-- Modal de pré-inscription retravaillée (double colonne) regroupant plans, transports, ramassages, nuitées et add-ons, avec récapitulatif dynamique.
-- Contrôle hCaptcha obligatoire avant soumission (token stocké pour vérification serveur) et message préparant la redirection Stripe.
-- Écriture directe dans `pre_registrations` (statut `pending`), retour de référence dossier et rafraîchissement des jauges pour refléter la progression en temps réel.
-- Page « Expériences » dédiée : filtres catégorie/durée/mot-clé, statistiques globales (nuitées, transports) et redirection profonde vers le catalogue principal.
-- Page « Comment ça marche » : timeline, automatisations et FAQ pour cadrer le parcours organisateur.
+- Navigation unifiée (menu desktop + burger mobile) reliant toutes les rubriques clés : catalogue, expériences, fonctionnement, offres entreprises, contact, suivi client et nouveau portail membre.
+- Page d’accueil premium (hero gradient, statistiques live, témoignages, CTA suivi) avec filtres instantanés connectés à Supabase, badge « organisé par EventGo » et mention du mode (`En autonomie` ou `Accompagné`).
+- Cartes évènementielles multi-jours : affichage des dates « Du… au… », progression vers le seuil, places restantes, timeline programme (itinéraires Supabase) et indicateur de supervision.
+- Modal de pré-inscription retravaillée (double colonne) regroupant plans, transports, ramassages, nuitées et add-ons, avec récapitulatif dynamique intégrant l’assurance annulation partielle (25%) ou totale (35%) et l’activation du programme de fidélité.
+- Garde-fou Auth Supabase : connexion / création de compte obligatoire avant toute pré-inscription, email pré-rempli depuis le profil client.
+- Contrôle hCaptcha obligatoire avant soumission (token stocké pour vérification serveur) et rappel que seul EventGo publie des départs officiels.
+- Écriture directe dans `pre_registrations` (statut `pending`) incluant `user_id`, assurance choisie, montant de l’assurance et option fidélité, puis rafraîchissement des jauges pour refléter la progression en temps réel.
+- Portail `espace-client.html` : authentification email/mot de passe, consultation des voyages en cours et passés, activation/désactivation du programme de fidélité, messagerie temps réel (threads + messages Supabase) avec l’équipe EventGo, suivi des points.
+- Page « Expériences » dédiée : filtres catégorie/durée/mot-clé, statistiques globales (nuitées, transports, supervision) et redirection profonde vers le catalogue principal.
+- Page « Comment ça marche » : timeline, automatisations et FAQ insistant sur la production EventGo (aucun dépôt d’annonce externe).
 - Page « Entreprises » : argumentaire B2B avec modules avancés et CTA programme partenaire.
 - Page « Contact » : formulaire de mise en relation (feedback instantané) et informations de support/partenaires.
-- Page « Suivi client » : lookup sécurisé (référence + email), timeline d’avancement, détails de commande, prochaines étapes et conseils selon le statut Supabase.
+- Page « Suivi client » : lookup sécurisé (référence + email), timeline d’avancement, détails de commande (assurance incluse), prochaines étapes et conseils selon le statut Supabase.
 
 ### Côté admin
 
-- Authentification Supabase Auth (email / mot de passe). L’interface affiche un shell latéral cohérent avec les produits B2B du secteur.
-- Dashboard remanié : dates multi-jours, progression moyenne, statut, quotas et action « Confirmer » accessible quand l’évènement est publié.
-- Formulaire visuel pour construire un évènement : dates début/fin, génération automatique des nuitées, gestion des transports, pick-ups et add-ons via listes dynamiques.
-- Possibilité de dupliquer un évènement (en copiant transports/nuitées/add-ons), de publier/clore/supprimer et de repasser en édition instantanément.
-- Tableau des pré-inscriptions Supabase avec affichage des nuitées/options sélectionnées, changement de statut et export CSV en un clic.
-- Rubrique Paramètres rappelant les délais de paiement, les contacts support et la clé Stripe prête pour une intégration Checkout.
+- Authentification Supabase Auth (email / mot de passe). Un shell complet avec barre latérale propose désormais quatre modules : Accueil, Annonces, Clients & Fidélité, Support & messages et Paramètres.
+- Tableau de bord d’accueil : KPIs globaux (remplissage moyen, part `Accompagné` vs `En autonomie`, points fidélité distribués), accès rapide aux évènements critiques, rappels Stripe.
+- Module **Annonces** : création/édition multi-jours (dates début/fin explicites, itinéraire jour par jour, transports détaillés, points de ramassage, nuitées typées, extras). Sélection du mode de supervision et assignation des responsables EventGo.
+- Module **Clients & Fidélité** : liste des membres inscrits, statut du programme, points cumulés, actions pour créditer/décrémenter les points, export CSV.
+- Module **Support & messages** : threads ouverts par les clients depuis l’espace membre, réponses staff, changement de statut (ouvert / en attente / clos).
+- Module **Pré-inscriptions** (au sein du support) : filtre par statut, aperçu de l’assurance choisie, exports CSV, envoi d’invitations de paiement (workflow Stripe à brancher côté API).
+- Paramètres : rappel des clés Stripe (publiques & secrètes), Turnstile/hCaptcha, réglages de délais, mentions sur la production 100% EventGo.
 
-## Paramétrage Supabase
+## Paramétrage Supabase & schéma de référence
 
-Le client Supabase (`supabaseClient.js`) est initialisé avec l’URL et la clé anonyme fournie :
+Le client Supabase (`supabaseClient.js`) est initialisé avec l’URL et la clé anonyme fournies dans le brief. Pour un déploiement production, prévoyez de proxifier la clé anonyme et d’injecter la clé service (pour les scripts d’administration) uniquement côté serveur.
 
-```
-URL : https://urltmkpwuqzwgngtuqvl.supabase.co
-Anon : eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-```
+Le fichier [`supabase-schema.sql`](./supabase-schema.sql) propose la structure complète :
 
-Pour l’environnement de production, définissez vos propres variables (via un proxy Vercel si nécessaire) et adaptez le fichier si vous changez d’instance Supabase.
+- tables évènementielles (`events`, `event_itinerary_days`, `event_transports`, `pickup_points`, `event_addons`, `event_staff_assignments`),
+- tables clients (`client_profiles`, `loyalty_activity`),
+- pré-inscriptions enrichies (`pre_registrations` avec `user_id`, assurance, fidélité),
+- messagerie (`support_threads`, `support_messages`) et vue d’agrégation.
 
-### RLS et comptes admin
+Pensez à activer RLS sur chaque table et à rédiger des policies distinctes :
 
-- Créez vos utilisateurs admin directement dans Supabase Auth (email / mot de passe).
-- Les politiques RLS doivent autoriser les profils admin à lire/écrire sur `events`, `event_transports`, `pickup_points`, `event_addons`, `pre_registrations`.
-- Les utilisateurs publics (non authentifiés) doivent avoir une policy `insert` restreinte pour `pre_registrations` (validation sur l’email / captcha côté serveur à prévoir).
+- **Clients authentifiés** : lecture/écriture sur leur profil, leurs pré-inscriptions, leurs threads/messages.
+- **Staff EventGo** : lecture globale + écriture via rôle `service_role` ou via un groupe `eventgo_staff`.
+- **Publication publique** : accès `select` aux évènements publiés (`status in ('published','confirmed')`).
+
+Créez vos comptes admin/staff dans Supabase Auth et assignez un rôle personnalisé si nécessaire (colonne `raw_user_meta_data`).
 
 ## Limitations connues
 
-- **Vérification hCaptcha côté serveur manquante** : ajouter l’appel `https://hcaptcha.com/siteverify` avec la clé secrète avant insertion définitive.
-- **Stripe & emails toujours non intégrés** : le bouton « Confirmer » prépare le passage en `invited_to_pay` mais n’appelle pas encore Checkout / Resend.
-- **Absence de validations serveur** : sécuriser les entrées côté API (Zod/Valibot) et verrouiller les accès via des policies RLS affinées.
-- **Pas de verrouillage automatique `maxSeats`** : la jauge repose sur le cumul Supabase ; prévoir un contrôle transactionnel lors de l’encaissement.
-- **Date de fin dérivée des nuitées** : sans colonne dédiée, la fin d’un séjour est calculée à partir des add-ons `night-*`. Ajouter un champ `end_date` si nécessaire côté base.
-- **Suivi client basé sur l’ID de pré-inscription** : la référence est fournie au moment de la création, mais aucune mécanique d’envoi par email n’est encore implémentée.
+- **Vérification hCaptcha côté serveur** : le front envoie toujours le token, l’appel `https://hcaptcha.com/siteverify` reste à implémenter côté API.
+- **Stripe Checkout non branché** : les URLs de paiement ne sont pas encore générées (à implémenter dans l’endpoint `confirm-threshold`).
+- **Messagerie staff** : la colonne `author_type='staff'` nécessite une interface ou un bot côté admin pour répondre (le back-office expose déjà les threads, mais pas l’édition complète des messages).
+- **Notifications email / push** : à intégrer pour alerter lors des réponses staff ou de l’évolution des statuts.
+- **Audit & logging** : aucune table `audit_logs` pour l’instant.
 
 ## Déploiement sur Vercel
 
@@ -93,12 +100,13 @@ Pour l’environnement de production, définissez vos propres variables (via un 
 
 - Déployer une API (Next.js, Supabase Functions ou autre) qui :
   - vérifie hCaptcha côté serveur,
-  - recalcule le montant Stripe,
-  - envoie les emails transactionnels via Resend/SMTP.
+  - recalcule le montant Stripe (incluant l’assurance choisie),
+  - crée les Checkout Sessions et envoie les emails transactionnels via Resend/SMTP,
+  - alimente la messagerie staff (insertion `author_type='staff'`).
 - Renforcer les politiques RLS pour séparer clients, admins et éventuels opérateurs à droits restreints.
-- Connecter Stripe (Checkout/Payment Links) + webhook pour basculer automatiquement les statuts en `paid`.
+- Connecter Stripe (Checkout/Payment Links) + webhook pour basculer automatiquement les statuts en `paid`, créditer les points fidélité et notifier les clients.
 - Mettre en place un système de logs/audit (Sentry, table `audit_logs`) pour tracer les actions back-office.
-- Ajouter les KPI avancés (CA estimé vs payé, taux de conversion) et les exports filtrés par statut.
+- Ajouter les KPI avancés (CA estimé vs payé, taux de conversion, points distribués) et les exports filtrés par statut.
 
 ## Licence
 

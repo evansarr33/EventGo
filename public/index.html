@@ -36,9 +36,10 @@
             <a data-nav-link href="/comment-ca-marche.html" class="primary-nav__link">Fonctionnement</a>
             <a data-nav-link href="/entreprises.html" class="primary-nav__link">Entreprises</a>
             <a data-nav-link href="/contact.html" class="primary-nav__link">Contact</a>
-            <a data-nav-link href="/suivi.html" class="primary-nav__link highlight">Suivi client</a>
+            <a data-nav-link href="/suivi.html" class="primary-nav__link">Suivi client</a>
+            <a data-nav-link href="/espace-client.html" class="primary-nav__link highlight">Espace client</a>
           </nav>
-          <a class="nav-link" href="/admin">Espace organisateur</a>
+          <a class="nav-link" href="/admin">Admin EventGo</a>
         </div>
       </div>
 
@@ -46,8 +47,7 @@
         <div class="hero__copy">
           <h1>Partagez le voyage, vibrez ensemble</h1>
           <p>
-            Matchs, concerts, city-trips et expériences immersives au départ de Bordeaux. Choisissez vos options, invitez votre
-            équipe et ne payez qu’une fois le seuil confirmé.
+            Matchs, concerts, city-trips et expériences immersives au départ de Bordeaux. Chaque sortie est opérée par nos équipes EventGo : aucun dépôt externe n’est accepté.
           </p>
           <div class="hero__stats">
             <div class="hero-stat">
@@ -218,45 +218,26 @@
           <button class="close-btn" aria-label="Fermer" data-close-dialog>&times;</button>
         </div>
         <div class="dialog__body">
-          <form id="pre-registration-form">
-            <fieldset>
-              <legend>Choisissez votre formule</legend>
+          <div id="auth-step" class="auth-step" hidden>
+            <h3>Connectez-vous à votre compte EventGo</h3>
+            <p>
+              Les pré-inscriptions sont réservées aux clients identifiés. Utilisez votre email et mot de passe EventGo ou créez votre compte en quelques secondes.
+            </p>
+            <form id="auth-login-form" class="form-grid" autocomplete="on">
               <label>
-                <span>Billet seul</span>
-                <input type="radio" name="plan" value="event_only" checked />
+                Email professionnel
+                <input type="email" name="email" placeholder="vous@example.com" required />
               </label>
               <label>
-                <span>Transport seul</span>
-                <input type="radio" name="plan" value="transport_only" />
+                Mot de passe
+                <input type="password" name="password" placeholder="••••••••" required />
               </label>
-              <label>
-                <span>Pack (Billet + Transport)</span>
-                <input type="radio" name="plan" value="pack" />
-              </label>
-            </fieldset>
-
-            <fieldset>
-              <legend>Transport</legend>
-              <div id="transport-options" class="form-grid"></div>
-            </fieldset>
-
-            <div class="form-grid two-cols">
-              <label>
-                Point de ramassage
-                <select id="pickup" name="pickup"></select>
-              </label>
-              <label>
-                Quantité
-                <input id="qty" name="qty" type="number" min="1" value="1" />
-              </label>
+              <button type="submit" class="button">Se connecter</button>
+            </form>
+            <div class="auth-divider">
+              <span>ou</span>
             </div>
-
-            <fieldset>
-              <legend>Nuitées & add-ons</legend>
-              <div id="addons-options" class="form-grid"></div>
-            </fieldset>
-
-            <div class="form-grid two-cols">
+            <form id="auth-signup-form" class="form-grid" autocomplete="on">
               <label>
                 Nom complet
                 <input type="text" name="fullName" placeholder="Prénom Nom" required />
@@ -265,29 +246,119 @@
                 Email
                 <input type="email" name="email" placeholder="vous@example.com" required />
               </label>
+              <label>
+                Mot de passe
+                <input type="password" name="password" placeholder="8 caractères minimum" minlength="8" required />
+              </label>
+              <button type="submit" class="button">Créer mon compte</button>
+            </form>
+            <div id="auth-feedback" role="alert"></div>
+          </div>
+
+          <div id="pre-registration-step" class="dialog__content">
+            <div class="account-banner" id="account-banner">
+              <div>
+                <span class="account-banner__label">Compte connecté</span>
+                <strong id="account-email">—</strong>
+              </div>
+              <button type="button" class="link" id="switch-account">Changer de compte</button>
             </div>
 
-            <label style="display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
-              <input type="checkbox" name="consent" required />
-              <span>
-                J’accepte d’être recontacté(e) pour confirmer ma pré-inscription et procéder au paiement lorsque le minimum est atteint.
-              </span>
-            </label>
+            <form id="pre-registration-form">
+              <fieldset>
+                <legend>Choisissez votre formule</legend>
+                <label>
+                  <span>Billet seul</span>
+                  <input type="radio" name="plan" value="event_only" checked />
+                </label>
+                <label>
+                  <span>Transport seul</span>
+                  <input type="radio" name="plan" value="transport_only" />
+                </label>
+                <label>
+                  <span>Pack (Billet + Transport)</span>
+                  <input type="radio" name="plan" value="pack" />
+                </label>
+              </fieldset>
 
-            <div class="captcha-wrapper">
-              <div class="h-captcha" data-sitekey="b914ec9c-9dba-4442-ad12-2cbe15fc6044"></div>
-              <p class="help-text">
-                Ce contrôle nous aide à éviter les envois automatisés. Merci de compléter le Captcha avant de valider votre demande.
-              </p>
-            </div>
+              <fieldset>
+                <legend>Transport</legend>
+                <div id="transport-options" class="form-grid"></div>
+              </fieldset>
 
-            <div id="form-feedback" role="alert"></div>
+              <div class="form-grid two-cols">
+                <label>
+                  Point de ramassage
+                  <select id="pickup" name="pickup"></select>
+                </label>
+                <label>
+                  Quantité
+                  <input id="qty" name="qty" type="number" min="1" value="1" />
+                </label>
+              </div>
 
-            <div style="display: flex; gap: 0.8rem; flex-wrap: wrap;">
-              <button type="submit" class="button">Valider la pré-inscription</button>
-              <button type="button" class="button ghost" data-close-dialog>Annuler</button>
-            </div>
-          </form>
+              <fieldset>
+                <legend>Nuitées & add-ons</legend>
+                <div id="addons-options" class="form-grid"></div>
+              </fieldset>
+
+              <label>
+                Nom complet
+                <input type="text" name="fullName" placeholder="Prénom Nom" required />
+              </label>
+
+              <fieldset>
+                <legend>Assurance annulation</legend>
+                <label class="collection-item">
+                  <div>
+                    <strong>Partielle — 25%</strong>
+                    <span class="help-text">Remboursement en cas d’accident, hospitalisation, convocation officielle.</span>
+                  </div>
+                  <div class="collection-item__actions">
+                    <input type="radio" name="insurance" value="partial" checked />
+                  </div>
+                </label>
+                <label class="collection-item">
+                  <div>
+                    <strong>Totale — 35%</strong>
+                    <span class="help-text">Remboursement 100% pour tout motif (changement d’avis, impératif personnel, etc.).</span>
+                  </div>
+                  <div class="collection-item__actions">
+                    <input type="radio" name="insurance" value="full" />
+                  </div>
+                </label>
+              </fieldset>
+
+              <label class="toggle-line">
+                <input type="checkbox" id="loyalty-optin" name="loyalty" />
+                <span>Activer mon programme fidélité EventGo (points crédités après paiement).</span>
+              </label>
+
+              <label class="consent-line">
+                <input type="checkbox" name="consent" required />
+                <span>
+                  J’accepte d’être recontacté(e) pour confirmer ma pré-inscription et procéder au paiement une fois le minimum atteint.
+                </span>
+              </label>
+
+              <p class="help-text">EventGo reste l’unique organisateur : nos responsables certifiés accompagnent chaque départ ou garantissent la formule « En autonomie ».</p>
+
+              <div class="captcha-wrapper">
+                <div class="h-captcha" data-sitekey="b914ec9c-9dba-4442-ad12-2cbe15fc6044"></div>
+                <p class="help-text">
+                  Ce contrôle nous aide à éviter les envois automatisés. Merci de compléter le Captcha avant de valider votre demande.
+                </p>
+              </div>
+
+              <div id="form-feedback" role="alert"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="button">Valider la pré-inscription</button>
+                <button type="button" class="button ghost" data-close-dialog>Annuler</button>
+              </div>
+            </form>
+          </div>
+
           <aside class="summary-card">
             <div>
               <h3 style="margin: 0; font-size: 1.1rem;">Votre sélection</h3>
@@ -313,13 +384,16 @@
               <span>Prix / pers.</span>
               <span id="summary-price"></span>
             </div>
+            <div class="summary-line">
+              <span>Assurance</span>
+              <span id="summary-insurance"></span>
+            </div>
             <div class="summary-line summary-total">
               <span>Total estimé</span>
               <span id="summary-total"></span>
             </div>
             <p class="alert warning" style="margin: 0;">
-              Aucun paiement n’est demandé maintenant. Dès activation de Stripe, vous serez redirigé automatiquement vers le règlement
-              sécurisé.
+              Aucun paiement n’est demandé maintenant. Dès activation de Stripe, vous recevrez votre lien sécurisé personnalisé.
             </p>
           </aside>
         </div>

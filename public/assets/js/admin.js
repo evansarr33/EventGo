@@ -2,9 +2,10 @@ import { supabase } from './supabaseClient.js';
 import { defaultSettings } from './settings.js';
 
 const TAB_TITLES = {
-  dashboard: 'Tableau de bord',
-  events: 'Évènements & nuitées',
-  registrations: 'Pré-inscriptions',
+  dashboard: 'Accueil & KPIs',
+  events: 'Annonces & programmes',
+  clients: 'Clients & fidélité',
+  registrations: 'Support & pré-inscriptions',
   settings: 'Paramètres'
 };
 
@@ -19,6 +20,7 @@ const state = {
   session: null,
   events: [],
   registrations: [],
+  clients: [],
   activeTab: 'dashboard',
   editingEventId: null,
   formCollections: {
@@ -43,12 +45,34 @@ function formatDate(date, options = {}) {
   });
 }
 
+function normalizeDateValue(value) {
+  if (!value) return null;
+  const isoString = value.toString();
+  if (isoString.includes('T')) {
+    return isoString.split('T')[0];
+  }
+  return isoString;
+}
+
 function formatRange(start, end) {
   if (!start) return '';
   if (!end || end === start) {
     return formatDate(start, { weekday: 'long' });
   }
   return `Du ${formatDate(start)} au ${formatDate(end)}`;
+}
+
+function planLabel(plan) {
+  switch (plan) {
+    case 'event_only':
+      return 'Billet seul';
+    case 'transport_only':
+      return 'Transport seul';
+    case 'pack':
+      return 'Pack (Billet + Transport)';
+    default:
+      return plan || '—';
+  }
 }
 
 function slugify(text) {
@@ -111,9 +135,9 @@ function normalizeEvent(raw) {
       type: 'addon'
     }));
 
-  const startDate = raw.date;
-  let endDate = startDate;
-  if (nights.length > 0) {
+  const startDate = raw.start_date || raw.date;
+  let endDate = raw.end_date || startDate;
+  if (!endDate && nights.length > 0) {
     const latestNight = nights
       .map((night) => night.date)
       .filter(Boolean)
@@ -139,6 +163,8 @@ function normalizeEvent(raw) {
     maxSeats: Number(raw.max_seats || 0),
     basePrice: Number(raw.base_price || 0),
     status: raw.status,
+    supervisionMode: raw.supervision_mode || 'accompagne',
+    organizerLabel: raw.organizer_label || 'EventGo',
     transports,
     pickupPoints,
     nights,
@@ -161,6 +187,9 @@ function normalizeRegistration(raw) {
     qty: Number(raw.qty || 0),
     selectedAddons: Array.isArray(raw.selected_addons) ? raw.selected_addons : [],
     estimatedTotal: Number(raw.estimated_total || 0),
+    insuranceOption: raw.insurance_option || 'partial',
+    insuranceAmount: Number(raw.insurance_amount || 0),
+    loyaltyOptIn: Boolean(raw.loyalty_opt_in),
     status: raw.status,
     paymentIntentId: raw.payment_intent_id || null
   };
@@ -194,14 +223,54 @@ function summarizeAddons(event, keys) {
   return parts.join(' + ');
 }
 
+function updateDashboardMetrics() {
+  const metricActive = document.querySelector('#metric-active-events');
+  const metricAvgFill = document.querySelector('#metric-avg-fill');
+  const metricLoyalty = document.querySelector('#metric-loyalty-clients');
+  const metricAccompagne = document.querySelector('#metric-accompagne');
+
+  const activeEvents = state.events.filter((event) => ['published', 'confirmed'].includes(event.status));
+  const activeCount = activeEvents.length;
+
+  const averageFill = activeEvents.reduce((acc, event) => {
+    const stats = computeRegistrationStats(event.id);
+    const capacity = Number(event.maxSeats || 0);
+    if (!capacity) return acc;
+    const ratio = Math.min(1, stats.total / capacity);
+    return acc + ratio;
+  }, 0);
+  const fillPercent = activeCount ? Math.round((averageFill / activeCount) * 100) : 0;
+
+  const loyaltyClients = state.clients.filter((client) => client.loyalty_opt_in).length;
+  const totalEvents = state.events.length;
+  const accompaniedEvents = state.events.filter((event) => event.supervisionMode === 'accompagne').length;
+
+  if (metricActive) {
+    metricActive.textContent = activeCount.toLocaleString('fr-FR');
+  }
+  if (metricAvgFill) {
+    metricAvgFill.textContent = `${fillPercent}%`;
+  }
+  if (metricLoyalty) {
+    metricLoyalty.textContent = loyaltyClients.toLocaleString('fr-FR');
+  }
+  if (metricAccompagne) {
+    metricAccompagne.textContent = totalEvents
+      ? `${accompaniedEvents}/${totalEvents}`
+      : '0';
+  }
+}
+
 function renderDashboard() {
   const tbody = document.querySelector('#dashboard-events');
   tbody.innerHTML = '';
 
+  updateDashboardMetrics();
+
   if (state.events.length === 0) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 8;
+    cell.colSpan = 9;
     cell.textContent = 'Aucun évènement enregistré pour le moment.';
     row.appendChild(cell);
     tbody.appendChild(row);
@@ -295,7 +364,7 @@ function renderRegistrations() {
   if (state.registrations.length === 0) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 8;
+    cell.colSpan = 10;
     cell.textContent = 'Aucune pré-inscription enregistrée pour le moment.';
     row.appendChild(cell);
     tbody.appendChild(row);
@@ -311,16 +380,22 @@ function renderRegistrations() {
 
     const addonsLabel = summarizeAddons(event, registration.selectedAddons);
 
+    const insuranceCell =
+      registration.insuranceOption === 'full'
+        ? `Totale 35%<br><small>${formatCurrency(registration.insuranceAmount)}</small>`
+        : `Partielle 25%<br><small>${formatCurrency(registration.insuranceAmount)}</small>`;
+
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${registration.fullName || '—'}</td>
       <td>${registration.email}</td>
       <td>${event ? event.title : '—'}</td>
-      <td>${registration.plan}</td>
+      <td>${planLabel(registration.plan)}</td>
       <td>${transportLabel}</td>
       <td>${addonsLabel}</td>
       <td>${registration.qty}</td>
       <td>${formatCurrency(registration.estimatedTotal)}</td>
+      <td>${insuranceCell}</td>
       <td>
         <select data-action="update-status" data-registration="${registration.id}">
           <option value="pending" ${registration.status === 'pending' ? 'selected' : ''}>pending</option>
@@ -329,6 +404,35 @@ function renderRegistrations() {
           <option value="cancelled" ${registration.status === 'cancelled' ? 'selected' : ''}>cancelled</option>
         </select>
       </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderClients() {
+  const tbody = document.querySelector('#clients-table');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  if (state.clients.length === 0) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 5;
+    cell.textContent = 'Aucun client enregistré pour le moment.';
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  state.clients.forEach((client) => {
+    const lastActivityValue = normalizeDateValue(client.updated_at) || normalizeDateValue(client.created_at);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${client.full_name || '—'}</td>
+      <td>${client.email}</td>
+      <td>${client.loyalty_opt_in ? '<span class="badge-chip">Activé</span>' : 'Inactif'}</td>
+      <td>${client.loyalty_points || 0}</td>
+      <td>${formatDate(lastActivityValue) || '—'}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -533,6 +637,7 @@ function populateEventForm(event) {
   form.city.value = event.city;
   form.date.value = event.startDate || '';
   form.endDate.value = event.endDate || '';
+  form.supervisionMode.value = event.supervisionMode || 'accompagne';
   form.category.value = event.category;
   form.status.value = event.status;
   form.minToConfirm.value = event.minToConfirm;
@@ -556,6 +661,7 @@ function resetEventForm() {
   form.reset();
   form.date.value = '';
   form.endDate.value = '';
+  form.supervisionMode.value = 'accompagne';
   document.querySelector('#event-form-legend').textContent = 'Créer un nouvel évènement';
   state.editingEventId = null;
   resetFormCollections();
@@ -628,6 +734,10 @@ async function handleEventFormSubmit(event) {
       title: form.title.value.trim(),
       city: form.city.value.trim(),
       date: form.date.value,
+      start_date: form.date.value,
+      end_date: form.endDate.value || null,
+      supervision_mode: form.supervisionMode.value,
+      organizer_label: 'EventGo',
       category: form.category.value,
       min_to_confirm: Number(form.minToConfirm.value || 0),
       max_seats: Number(form.maxSeats.value || 0),
@@ -670,12 +780,12 @@ async function loadData() {
   const { data: eventsData, error: eventsError } = await supabase
     .from('events')
     .select(
-      `id,title,city,date,category,image_url,description,min_to_confirm,max_seats,base_price,status,
+      `id,title,city,date,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
        event_transports(id,key,label,price),
        pickup_points(id,key,label),
        event_addons(id,key,label,price)`
     )
-    .order('date', { ascending: true });
+    .order('start_date', { ascending: true });
 
   if (eventsError) {
     console.error(eventsError);
@@ -696,9 +806,22 @@ async function loadData() {
     state.registrations = registrationsData.map(normalizeRegistration);
   }
 
+  const { data: clientsData, error: clientsError } = await supabase
+    .from('client_profiles')
+    .select('id,full_name,email,loyalty_opt_in,loyalty_points,updated_at,created_at')
+    .order('updated_at', { ascending: false });
+
+  if (clientsError) {
+    console.error(clientsError);
+    state.clients = [];
+  } else {
+    state.clients = clientsData || [];
+  }
+
   renderDashboard();
   renderEventsList();
   renderRegistrations();
+  renderClients();
   renderSettings();
 }
 
@@ -745,6 +868,10 @@ async function duplicateEvent(eventId) {
     title: `${original.title} (copie)`,
     city: original.city,
     date: original.startDate,
+    start_date: original.startDate,
+    end_date: original.endDate || null,
+    supervision_mode: original.supervisionMode || 'accompagne',
+    organizer_label: original.organizerLabel || 'EventGo',
     category: original.category,
     min_to_confirm: original.minToConfirm,
     max_seats: original.maxSeats,

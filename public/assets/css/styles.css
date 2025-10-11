@@ -882,6 +882,12 @@ main {
   color: #92400e;
 }
 
+.badge--organizer {
+  background: rgba(99, 102, 241, 0.15);
+  color: #312e81;
+  text-transform: uppercase;
+}
+
 .event-card__body {
   display: flex;
   flex-direction: column;
@@ -1056,6 +1062,12 @@ main {
   color: #7f1d1d;
 }
 
+.alert.info {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.22);
+  color: #1d4ed8;
+}
+
 footer {
   background: #020617;
   color: rgba(226, 232, 240, 0.72);
@@ -1066,6 +1078,160 @@ footer {
   display: grid;
   gap: 2rem;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.auth-layout {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.auth-card {
+  border-radius: 1.2rem;
+  padding: 1.8rem;
+  background: var(--surface-raised);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: grid;
+  gap: 1rem;
+}
+
+.client-layout {
+  display: grid;
+  gap: 1.6rem;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: flex-start;
+}
+
+.client-sidebar {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.client-main {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.client-card {
+  background: var(--surface-raised);
+  border-radius: 1.2rem;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 1.6rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.client-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.client-email {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.loyalty-status {
+  display: flex;
+  gap: 1.6rem;
+  flex-wrap: wrap;
+}
+
+.loyalty-label {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.client-trips {
+  display: grid;
+  gap: 1rem;
+}
+
+.client-trip-card {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 1rem;
+  padding: 1.2rem;
+  display: grid;
+  gap: 0.6rem;
+  background: #fff;
+}
+
+.client-trip-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.client-trip-meta {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.client-trip-actions {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.chat-message {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.chat-message.staff {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+.chat-message time {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.8rem;
+}
+
+.chat-form input {
+  border-radius: 0.9rem;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  padding: 0.8rem 1rem;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 960px) {
+  .client-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .client-card__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .footer-grid h3,
@@ -1115,6 +1281,67 @@ footer {
   padding: 1.8rem 2rem 2.2rem;
 }
 
+.dialog__content {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.auth-step {
+  grid-column: 1 / -1;
+  background: var(--surface-raised);
+  border-radius: 1.2rem;
+  padding: 1.6rem;
+  display: grid;
+  gap: 1.2rem;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.auth-step .form-grid {
+  gap: 0.8rem;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  gap: 0.6rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  height: 1px;
+  background: rgba(148, 163, 184, 0.2);
+  flex: 1;
+}
+
+.account-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.2rem;
+  border-radius: 0.9rem;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  gap: 1rem;
+}
+
+.account-banner__label {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(59, 130, 246, 0.8);
+}
+
+.summary-card--muted {
+  opacity: 0.5;
+  filter: grayscale(0.1);
+  pointer-events: none;
+}
+
 .dialog__body form {
   display: grid;
   gap: 1.4rem;
@@ -1152,6 +1379,32 @@ fieldset > label {
   gap: 0.45rem;
   font-size: 0.9rem;
   color: var(--text-muted);
+}
+
+.collection-item .help-text {
+  display: block;
+  font-size: 0.8rem;
+  color: rgba(148, 163, 184, 0.85);
+}
+
+.toggle-line,
+.consent-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.toggle-line input,
+.consent-line input {
+  margin-top: 0.25rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
 }
 
 .form-grid input,
@@ -1305,6 +1558,34 @@ fieldset > label {
 .tab-panels {
   display: grid;
   gap: 2rem;
+}
+
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1.2rem;
+}
+
+.metric-card {
+  background: var(--surface-raised, #fff);
+  border-radius: 1.1rem;
+  padding: 1.4rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: grid;
+  gap: 0.4rem;
+}
+
+.metric-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.metric-card strong {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text-strong);
 }
 
 .admin-card {
