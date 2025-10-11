@@ -45,6 +45,11 @@ function parseNight(addon) {
   };
 }
 
+function supervisionLabel(mode) {
+  if (mode === 'autonomie') return 'En autonomie';
+  return 'Accompagné EventGo';
+}
+
 function normalizeEvent(raw) {
   const transports = Array.isArray(raw.event_transports)
     ? raw.event_transports.map((item) => ({ key: item.key, label: item.label, price: Number(item.price || 0) }))
@@ -58,7 +63,8 @@ function normalizeEvent(raw) {
     .filter((item) => !item.key?.startsWith('night-'))
     .map((item) => ({ key: item.key || slugify(item.label), label: item.label, price: Number(item.price || 0) }));
 
-  let endDate = raw.date;
+  let startDate = raw.start_date || null;
+  let endDate = raw.end_date || startDate;
   if (nights.length) {
     const latestNight = nights
       .map((night) => night.date)
@@ -70,13 +76,21 @@ function normalizeEvent(raw) {
       dateObj.setDate(dateObj.getDate() + 1);
       endDate = dateObj.toISOString().slice(0, 10);
     }
+    const earliestNight = nights
+      .map((night) => night.date)
+      .filter(Boolean)
+      .sort()
+      .shift();
+    if (!startDate && earliestNight) {
+      startDate = earliestNight;
+    }
   }
 
   return {
     id: raw.id,
     title: raw.title,
     city: raw.city,
-    startDate: raw.date,
+    startDate,
     endDate,
     category: raw.category,
     image: raw.image_url,
@@ -85,6 +99,8 @@ function normalizeEvent(raw) {
     maxSeats: raw.max_seats,
     basePrice: Number(raw.base_price || 0),
     status: raw.status,
+    supervisionMode: raw.supervision_mode || 'accompagne',
+    organizerLabel: raw.organizer_label || 'EventGo',
     transports,
     pickupPoints,
     nights,
@@ -95,8 +111,8 @@ function normalizeEvent(raw) {
 
 function getDurationType(event) {
   if (!event.startDate) return 'day';
-  const start = new Date(event.startDate);
-  const end = new Date(event.endDate || event.startDate);
+  const start = new Date(`${event.startDate}T00:00`);
+  const end = new Date(`${(event.endDate || event.startDate)}T00:00`);
   const diff = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24))); // days difference
   if (diff <= 1) return 'day';
   if (diff <= 3) return 'weekend';
@@ -104,7 +120,7 @@ function getDurationType(event) {
 }
 
 function formatRange(event) {
-  if (!event.startDate) return '';
+  if (!event.startDate) return 'Dates à confirmer';
   if (!event.endDate || event.endDate === event.startDate) {
     return new Date(`${event.startDate}T00:00`).toLocaleDateString('fr-FR', {
       weekday: 'long',
@@ -164,14 +180,14 @@ function renderExperienceCard(event) {
   const nightsLabels = event.nights.map((night) => night.label);
   const addonLabels = event.addons.map((addon) => addon.label);
 
-  const tags = [event.category, `Min ${event.minToConfirm}`, `${remaining} places restantes`];
+  const tags = [supervisionLabel(event.supervisionMode), event.category, `Min ${event.minToConfirm}`, `${remaining} places restantes`];
   if (nightsLabels.length) tags.push(`${nightsLabels.length} nuitée(s)`);
 
   card.innerHTML = `
     <div class="experience-card__header">
       <div>
         <h3>${event.title}</h3>
-        <p style="margin: 0; color: var(--text-muted);">${event.city} · ${formatRange(event)}</p>
+        <p style="margin: 0; color: var(--text-muted);">${event.city} · ${formatRange(event)} · ${event.organizerLabel}</p>
       </div>
       <div class="experience-card__kpis">
         <span>À partir de ${formatCurrency(event.basePrice)}</span>
@@ -260,13 +276,13 @@ async function fetchEvents() {
   const { data, error } = await supabase
     .from('events')
     .select(
-      `id,title,city,date,category,image_url,description,min_to_confirm,max_seats,base_price,status,
-       event_transports(id,key,label,price),
-       pickup_points(id,key,label),
-       event_addons(id,key,label,price)`
+      `id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
+        event_transports(id,key,label,price),
+        pickup_points(id,key,label),
+        event_addons(id,key,label,price)`
     )
     .in('status', ['published', 'confirmed'])
-    .order('date', { ascending: true });
+    .order('start_date', { ascending: true });
 
   if (error) {
     console.error(error);

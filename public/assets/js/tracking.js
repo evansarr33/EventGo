@@ -37,7 +37,8 @@ const TIMELINE_STEPS = [
 
 function formatDate(date) {
   if (!date) return '';
-  return new Date(date).toLocaleDateString('fr-FR', {
+  const value = typeof date === 'string' && date.includes('T') ? date : `${date}T00:00`;
+  return new Date(value).toLocaleDateString('fr-FR', {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
@@ -56,7 +57,7 @@ function supervisionLabel(mode) {
 }
 
 function computeEventRange(event, nights) {
-  const start = event?.start_date || event?.date || null;
+  let start = event?.start_date || null;
   let end = event?.end_date || start;
   if (nights?.length) {
     const sorted = nights
@@ -69,17 +70,20 @@ function computeEventRange(event, nights) {
       endDate.setDate(endDate.getDate() + 1);
       end = endDate.toISOString().slice(0, 10);
     }
+    if (!start && sorted.length > 0) {
+      start = sorted[0];
+    }
   }
   return { start, end };
 }
 
 function formatRange(start, end) {
-  if (!start) return '';
+  if (!start) return 'Dates à confirmer';
   if (!end || end === start) {
     return formatDate(start);
   }
-  const startDate = new Date(start);
-  const endDate = new Date(end);
+  const startDate = new Date(`${start}T00:00`);
+  const endDate = new Date(`${end}T00:00`);
   const sameMonth = startDate.getMonth() === endDate.getMonth();
   const sameYear = startDate.getFullYear() === endDate.getFullYear();
   const startOptions = { day: '2-digit', month: sameMonth ? undefined : 'long', year: sameYear ? undefined : 'numeric' };
@@ -218,7 +222,7 @@ async function lookup(reference, email) {
     .from('pre_registrations')
     .select(
       `id,status,qty,plan,transport_key,pickup_key,selected_addons,estimated_total,created_at,updated_at,payment_intent_id,insurance_option,insurance_amount,base_subtotal,loyalty_opt_in,
-       events(id,title,city,date,start_date,end_date,status,min_to_confirm,max_seats,base_price,description,supervision_mode,
+       events(id,title,city,start_date,end_date,status,min_to_confirm,max_seats,base_price,description,supervision_mode,
               event_transports(key,label),pickup_points(key,label),event_addons(key,label,price))`
     )
     .ilike('email', normalizedEmail);

@@ -31,7 +31,7 @@ function formatDate(date, options = {}) {
 }
 
 function formatRange(start, end) {
-  if (!start) return '';
+  if (!start) return 'Dates à confirmer';
   if (!end || end === start) {
     return formatDate(start, { weekday: 'long' });
   }
@@ -133,9 +133,17 @@ function normalizeEvent(raw) {
         }))
     : [];
 
-  const startDate = raw.start_date || raw.date;
+  let startDate = raw.start_date || null;
   let endDate = raw.end_date || startDate;
   if (nights.length > 0) {
+    const earliestNight = nights
+      .map((night) => night.date)
+      .filter(Boolean)
+      .sort()
+      .shift();
+    if (!startDate && earliestNight) {
+      startDate = earliestNight;
+    }
     const latestNight = nights
       .map((night) => night.date)
       .filter(Boolean)
@@ -207,14 +215,14 @@ async function fetchEvents() {
   const { data, error } = await supabase
     .from('events')
     .select(
-      `id,title,city,start_date,date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
+      `id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
        event_itinerary_days(id,day_index,title,summary,date),
        event_transports(id,key,label,price),
        pickup_points(id,key,label),
        event_addons(id,key,label,price)`
     )
     .in('status', ['published', 'confirmed'])
-    .order('date', { ascending: true });
+    .order('start_date', { ascending: true });
 
   if (error) {
     console.error(error);
@@ -287,7 +295,9 @@ function filteredEvents() {
     const transportMatch =
       state.filters.transport === 'all' || event.transports.some((transport) => transport.key === state.filters.transport);
 
-    const dateMatch = !state.filters.date || new Date(event.startDate) >= new Date(state.filters.date);
+    const filterDate = state.filters.date ? new Date(`${state.filters.date}T00:00`) : null;
+    const eventStartDate = event.startDate ? new Date(`${event.startDate}T00:00`) : null;
+    const dateMatch = !filterDate || !eventStartDate || eventStartDate >= filterDate;
 
     return searchMatch && categoryMatch && transportMatch && dateMatch;
   });

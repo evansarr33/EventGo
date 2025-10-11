@@ -12,7 +12,7 @@ const state = {
 
 function supervisionLabel(mode) {
   if (mode === 'autonomie') return 'En autonomie';
-  return 'Accompagné';
+  return 'Accompagné EventGo';
 }
 
 function planLabel(plan) {
@@ -40,7 +40,7 @@ function statusBadge(status) {
 
 function formatDate(date) {
   if (!date) return 'Date à confirmer';
-  return new Date(date).toLocaleDateString('fr-FR', {
+  return new Date(`${date}T00:00`).toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'short',
     year: 'numeric'
@@ -129,7 +129,7 @@ async function loadTrips() {
     .from('pre_registrations')
     .select(
       `id,created_at,status,plan,qty,estimated_total,insurance_option,insurance_amount,base_subtotal,loyalty_opt_in,selected_addons,
-       events(id,title,city,start_date,date,end_date,supervision_mode),
+       events(id,title,city,start_date,end_date,supervision_mode),
        support_threads(id,status,created_at)`
     )
     .eq('user_id', state.session.user.id)
@@ -217,7 +217,7 @@ function renderTrips() {
           <h3 style="margin:0;">${event.title || 'Évènement à confirmer'}</h3>
           <div class="client-trip-meta">
             <span>📍 ${event.city || 'Ville à confirmer'}</span>
-            <span>🗓️ ${formatDate(event.start_date || event.date)}${event.end_date ? ' → ' + formatDate(event.end_date) : ''}</span>
+            <span>🗓️ ${formatDate(event.start_date)}${event.end_date ? ' → ' + formatDate(event.end_date) : ''}</span>
             <span>🧭 ${supervision}</span>
           </div>
         </div>

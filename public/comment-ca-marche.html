@@ -44,52 +44,47 @@
     <main class="page-main">
       <section class="container section page-intro">
         <div class="section-heading">
-          <span class="eyebrow">Méthodologie EventGo</span>
-          <h1>Un tunnel de conversion pensé pour les organisateurs</h1>
+          <span class="eyebrow">Parcours voyageur</span>
+          <h1>Votre expérience EventGo en 4 étapes</h1>
           <p>
-            Du lancement marketing au départ jour J, EventGo fournit les outils et les intégrations nécessaires pour transformer une idée
-            d’expérience en voyage confirmé et payé.
+            Les sorties EventGo sont imaginées et encadrées par nos responsables. Vous découvrez l’expérience, vous vous pré-inscrivez avec vos options puis vous confirmez votre place uniquement lorsque le départ est validé.
           </p>
-          <p class="alert info">Seuls les responsables EventGo peuvent créer et publier des sorties. Aucun dépôt d’annonce externe n’est autorisé.</p>
+          <p class="alert info">Aucun partenaire externe ne publie d’annonce : chaque voyage est opéré par EventGo. Selon le format, un responsable vous accompagne ou nous préparons un mode «&nbsp;En autonomie&nbsp;» avec brief complet.</p>
         </div>
         <div class="timeline">
           <div class="timeline-step">
             <div class="timeline-step__number">1</div>
             <div>
-              <h3>Préparer votre fiche</h3>
+              <h3>Je découvre et je me projette</h3>
               <p>
-                Créez l’évènement dans l’admin : contenu marketing, quotas, transports, pickups, nuitées, add-ons, marges. Publiez en un clic et
-                suivez vos KPIs.
+                Parcourez le catalogue, visualisez les transports disponibles, les nuitées et l’encadrement («&nbsp;En autonomie&nbsp;» ou accompagné). Chaque fiche détaille le minimum de voyageurs à réunir.
               </p>
             </div>
           </div>
           <div class="timeline-step">
             <div class="timeline-step__number">2</div>
             <div>
-              <h3>Lancer les pré-inscriptions</h3>
+              <h3>Je bloque ma pré-inscription</h3>
               <p>
-                Partagez votre landing EventGo, intégrez-la à votre site ou envoyez-la par email. Chaque prospect valide son plan et reçoit un
-                accusé avec la référence dossier.
+                Connectez-vous à votre espace client, choisissez votre plan (billet, transport ou pack), vos nuitées, assurez-vous via l’assurance partielle ou totale incluse, puis validez avec le captcha.
               </p>
             </div>
           </div>
           <div class="timeline-step">
             <div class="timeline-step__number">3</div>
             <div>
-              <h3>Confirmer & encaisser</h3>
+              <h3>Je confirme mon paiement</h3>
               <p>
-                Lorsque le minimum est atteint, déclenchez les invitations Stripe. Les paiements se synchronisent automatiquement grâce au webhook
-                et verrouillent les places restantes.
+                Dès que le seuil minimum est atteint, vous recevez un email EventGo avec votre lien Stripe personnel. Vous disposez d’un délai sécurisé pour régler et confirmer définitivement votre place.
               </p>
             </div>
           </div>
           <div class="timeline-step">
             <div class="timeline-step__number">4</div>
             <div>
-              <h3>Opérer le départ</h3>
+              <h3>Je pars sereinement</h3>
               <p>
-                Exportez les listes, partagez les briefs transport, planifiez les rappels et communiquez les documents voyage. Le suivi client en
-                libre-service rassure vos participants.
+                Votre dossier passe en statut «&nbsp;Payé&nbsp;». Vous recevez les informations pratiques, vos documents de voyage et, si le départ est accompagné, le contact du responsable EventGo.
               </p>
             </div>
           </div>
@@ -99,19 +94,18 @@
       <section class="container section" id="automation">
         <div class="automation-grid">
           <article>
-            <h2>Automatisations clés</h2>
+            <h2>Ce que nous gérons pour vous</h2>
             <ul class="checklist">
-              <li>Relances emails (seuil atteint, rappel J-1, confirmation paiement)</li>
-              <li>Webhooks Stripe pour verrouiller les places payées</li>
-              <li>Exports CSV filtrés par statut et options sélectionnées</li>
-              <li>Suivi client self-service avec mise à jour temps réel</li>
+              <li>Emails automatiques : accusé de réception, seuil atteint, rappel de paiement J-1, confirmation finale.</li>
+              <li>Lien Stripe individuel et sécurisé dès que votre départ passe en statut confirmé.</li>
+              <li>Assurance annulation partielle (25&nbsp;%) ou totale (35&nbsp;%) appliquée à votre panier.</li>
+              <li>Suivi en ligne : statut, options choisies, fil de discussion avec l’équipe EventGo.</li>
             </ul>
           </article>
           <article class="card-muted">
             <h3>À venir</h3>
             <p>
-              Nous préparons l’intégration des bons de commande, la génération automatique de contrats transporteurs et la facturation en marque
-              blanche.
+              Nous préparons l’ajout de billets numériques individuels, du suivi des points fidélité en temps réel et de nouvelles options d’assistance 24/7.
             </p>
           </article>
         </div>
@@ -124,31 +118,27 @@
         </div>
         <div class="faq-grid">
           <details open>
-            <summary>Comment est géré le seuil minimum ?</summary>
+            <summary>Quand saurai-je si le départ est confirmé&nbsp;?</summary>
             <p>
-              L’admin affiche le ratio en temps réel. Une fois le bouton « Seuil atteint » actionné, les invitations de paiement sont envoyées via
-              Stripe et l’évènement passe en statut « confirmé ».
+              Vous suivez la progression directement depuis la page de suivi. Une fois le seuil atteint, vous recevez un email et une notification dans l’espace client avec la date limite de paiement.
             </p>
           </details>
           <details>
-            <summary>Pouvons-nous proposer plusieurs villes de départ ?</summary>
+            <summary>Puis-je choisir mon mode d’encadrement&nbsp;?</summary>
             <p>
-              Oui. Ajoutez autant de points de ramassage que nécessaire. Chaque pré-inscription sélectionne son point et vous obtenez un
-              dispatch clair pour organiser les navettes.
+              Chaque fiche précise si le voyage est «&nbsp;Accompagné&nbsp;» par un responsable EventGo ou «&nbsp;En autonomie&nbsp;». Dans les deux cas, nous préparons votre dossier complet et restons joignables par chat.
             </p>
           </details>
           <details>
-            <summary>Comment fonctionnent les nuitées ?</summary>
+            <summary>Que couvrent les assurances proposées&nbsp;?</summary>
             <p>
-              Les nuitées sont gérées comme des add-ons spécifiques. Générez-les automatiquement depuis les dates de début/fin puis ajustez les
-              tarifs par nuit. Les voyageurs choisissent celles qu’ils souhaitent réserver.
+              L’assurance partielle (25&nbsp;%) rembourse en cas d’accident, hospitalisation ou convocation officielle. L’assurance totale (35&nbsp;%) vous rembourse 100&nbsp;% du montant pour tout motif justifié.
             </p>
           </details>
           <details>
-            <summary>Stripe est-il obligatoire ?</summary>
+            <summary>Comment contacter l’équipe EventGo&nbsp;?</summary>
             <p>
-              Stripe est notre partenaire privilégié pour sécuriser les encaissements. Des intégrations Pay by Link et virements supervisés sont
-              possibles si besoin sur demande.
+              Depuis l’espace client, ouvrez le fil de discussion avec le staff ou répondez simplement aux emails reçus. Nos équipes répondent sous 24&nbsp;h ouvrées et disposent de tout votre dossier.
             </p>
           </details>
         </div>

@@ -135,18 +135,21 @@ function normalizeEvent(raw) {
       type: 'addon'
     }));
 
-  const startDate = raw.start_date || raw.date;
+  let startDate = raw.start_date || null;
   let endDate = raw.end_date || startDate;
   if (!endDate && nights.length > 0) {
-    const latestNight = nights
+    const sortedNights = nights
       .map((night) => night.date)
       .filter(Boolean)
-      .sort()
-      .pop();
+      .sort();
+    const latestNight = sortedNights[sortedNights.length - 1];
     if (latestNight) {
       const end = new Date(`${latestNight}T00:00`);
       end.setDate(end.getDate() + 1);
       endDate = end.toISOString().slice(0, 10);
+    }
+    if (!startDate && sortedNights.length > 0) {
+      startDate = sortedNights[0];
     }
   }
 
@@ -730,11 +733,11 @@ async function handleEventFormSubmit(event) {
     const nightAddons = sanitizeNights(state.formCollections.nights);
     const otherAddons = sanitizeAddons(state.formCollections.addons);
 
+    const startDate = form.date.value;
     const basePayload = {
       title: form.title.value.trim(),
       city: form.city.value.trim(),
-      date: form.date.value,
-      start_date: form.date.value,
+      start_date: startDate,
       end_date: form.endDate.value || null,
       supervision_mode: form.supervisionMode.value,
       organizer_label: 'EventGo',
@@ -747,7 +750,7 @@ async function handleEventFormSubmit(event) {
       status: form.status.value
     };
 
-    if (!basePayload.date) {
+    if (!startDate) {
       throw new Error('Merci de renseigner la date de début.');
     }
 
@@ -780,7 +783,7 @@ async function loadData() {
   const { data: eventsData, error: eventsError } = await supabase
     .from('events')
     .select(
-      `id,title,city,date,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
+      `id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
        event_transports(id,key,label,price),
        pickup_points(id,key,label),
        event_addons(id,key,label,price)`
