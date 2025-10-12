@@ -214,6 +214,119 @@ function computeRegistrationStats(eventId) {
   );
 }
 
+function computeFinancialStats(eventId) {
+  const registrations = state.registrations.filter((registration) => registration.eventId === eventId);
+  return registrations.reduce(
+    (acc, registration) => {
+      const status = registration.status || 'pending';
+      const amount = Number(registration.estimatedTotal || 0);
+      acc.total += amount;
+      if (acc[status] !== undefined) {
+        acc[status] += amount;
+      }
+      return acc;
+    },
+    { total: 0, pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0 }
+  );
+}
+
+function capitalizeMonthLabel(label) {
+  if (!label) return label;
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function computeFinancialForecast() {
+  const now = new Date();
+  const windowStart = new Date(now);
+  windowStart.setMonth(windowStart.getMonth() - 1);
+  const horizon = new Date(now);
+  horizon.setFullYear(horizon.getFullYear() + 1);
+
+  const summary = {
+    pipeline: 0,
+    secured: 0,
+    threshold: 0,
+    max: 0,
+    gap: 0,
+    pending: 0,
+    invited: 0
+  };
+
+  const perEvent = [];
+  const monthly = new Map();
+
+  state.events.forEach((event) => {
+    if (!['published', 'confirmed'].includes(event.status)) return;
+
+    const startDateValue = event.startDate || null;
+    const startDate = startDateValue ? new Date(`${startDateValue}T00:00`) : null;
+    if (startDate) {
+      if (startDate < windowStart || startDate > horizon) return;
+    }
+
+    const revenue = computeFinancialStats(event.id);
+    const thresholdRevenue = Number(event.minToConfirm || 0) * Number(event.basePrice || 0);
+    const maxRevenue = Number(event.maxSeats || 0) * Number(event.basePrice || 0);
+    const gapToThreshold = thresholdRevenue > revenue.total ? thresholdRevenue - revenue.total : 0;
+    const coverage = thresholdRevenue > 0 ? Math.min(100, Math.round((revenue.total / thresholdRevenue) * 100)) : 0;
+
+    summary.pipeline += revenue.total;
+    summary.secured += revenue.paid;
+    summary.threshold += thresholdRevenue;
+    summary.max += maxRevenue;
+    summary.gap += gapToThreshold;
+    summary.pending += revenue.pending;
+    summary.invited += revenue.invited_to_pay;
+
+    const monthKey = startDate
+      ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}`
+      : '9999-00';
+    const monthLabel = startDate
+      ? startDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+      : 'Date à confirmer';
+
+    const monthEntry = monthly.get(monthKey) || { label: monthLabel, pipeline: 0, secured: 0 };
+    monthEntry.pipeline += revenue.total;
+    monthEntry.secured += revenue.paid;
+    monthly.set(monthKey, monthEntry);
+
+    perEvent.push({
+      id: event.id,
+      title: event.title,
+      status: event.status,
+      category: event.category,
+      city: event.city,
+      startDate: startDateValue,
+      endDate: event.endDate,
+      pipeline: revenue.total,
+      secured: revenue.paid,
+      thresholdRevenue,
+      maxRevenue,
+      gapToThreshold,
+      coverage
+    });
+  });
+
+  perEvent.sort((a, b) => {
+    const dateA = a.startDate ? new Date(`${a.startDate}T00:00`).getTime() : Number.MAX_SAFE_INTEGER;
+    const dateB = b.startDate ? new Date(`${b.startDate}T00:00`).getTime() : Number.MAX_SAFE_INTEGER;
+    if (dateA === dateB) {
+      return a.title.localeCompare(b.title);
+    }
+    return dateA - dateB;
+  });
+
+  const monthlyList = Array.from(monthly.entries())
+    .sort(([keyA], [keyB]) => keyA.localeCompare(keyB))
+    .map(([, value]) => ({
+      label: capitalizeMonthLabel(value.label),
+      pipeline: value.pipeline,
+      secured: value.secured
+    }));
+
+  return { summary, perEvent, monthly: monthlyList };
+}
+
 function summarizeAddons(event, keys) {
   if (!keys?.length) return '—';
   const options = event ? event.options : [];
@@ -271,6 +384,7 @@ function renderDashboard() {
   tbody.innerHTML = '';
 
   updateDashboardMetrics();
+  renderFinancialForecast();
 
   if (state.events.length === 0) {
     const row = document.createElement('tr');
@@ -304,6 +418,108 @@ function renderDashboard() {
     `;
     tbody.appendChild(tr);
   });
+}
+
+function renderFinancialForecast() {
+  const card = document.querySelector('#financial-forecast');
+  if (!card) return;
+
+  const { summary, perEvent, monthly } = computeFinancialForecast();
+
+  const pipelineEl = document.querySelector('#forecast-pipeline');
+  if (pipelineEl) {
+    pipelineEl.textContent = formatCurrency(summary.pipeline);
+  }
+
+  const breakdownEl = document.querySelector('#forecast-breakdown');
+  if (breakdownEl) {
+    if (!summary.pipeline) {
+      breakdownEl.textContent = 'Aucune donnée de prévision disponible.';
+    } else {
+      const parts = [];
+      if (summary.invited) {
+        parts.push(`Invités : ${formatCurrency(summary.invited)}`);
+      }
+      if (summary.pending) {
+        parts.push(`En cours : ${formatCurrency(summary.pending)}`);
+      }
+      breakdownEl.textContent = parts.length
+        ? parts.join(' · ')
+        : 'Pipeline composé des pré-inscriptions actives.';
+    }
+  }
+
+  const securedEl = document.querySelector('#forecast-secured');
+  if (securedEl) {
+    securedEl.textContent = formatCurrency(summary.secured);
+  }
+
+  const gapEl = document.querySelector('#forecast-gap');
+  if (gapEl) {
+    gapEl.textContent = formatCurrency(summary.gap);
+  }
+
+  const coverageCaption = document.querySelector('#forecast-coverage');
+  if (coverageCaption) {
+    const coverage = summary.threshold > 0 ? Math.round((summary.pipeline / summary.threshold) * 100) : 0;
+    coverageCaption.textContent = `Couverture globale : ${coverage}%`;
+  }
+
+  const monthlyContainer = document.querySelector('#forecast-monthly');
+  if (monthlyContainer) {
+    monthlyContainer.innerHTML = '';
+    if (monthly.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'metric-caption';
+      empty.textContent = 'Aucune projection disponible pour les 12 prochains mois.';
+      monthlyContainer.appendChild(empty);
+    } else {
+      monthly.forEach((entry) => {
+        const row = document.createElement('div');
+        row.className = 'forecast-month';
+        row.innerHTML = `
+          <div>
+            <strong>${entry.label}</strong>
+            <span class="metric-caption">Sécurisé : ${formatCurrency(entry.secured)}</span>
+          </div>
+          <div class="forecast-month__value">${formatCurrency(entry.pipeline)}</div>
+        `;
+        monthlyContainer.appendChild(row);
+      });
+    }
+  }
+
+  const tableBody = document.querySelector('#forecast-table-body');
+  if (tableBody) {
+    tableBody.innerHTML = '';
+    if (perEvent.length === 0) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 7;
+      cell.textContent = 'Aucune donnée financière sur les évènements à venir.';
+      row.appendChild(cell);
+      tableBody.appendChild(row);
+    } else {
+      perEvent.forEach((item) => {
+        const status = statusLabels[item.status] || { label: item.status, className: 'published' };
+        const period = formatRange(item.startDate, item.endDate) || 'Date à confirmer';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <strong>${item.title}</strong>
+            <span class="table-caption">${status.label} · ${item.city}</span>
+          </td>
+          <td>${period}</td>
+          <td>${formatCurrency(item.pipeline)}</td>
+          <td>${formatCurrency(item.secured)}</td>
+          <td>${formatCurrency(item.thresholdRevenue)}</td>
+          <td>${formatCurrency(item.gapToThreshold)}</td>
+          <td>${item.coverage}%</td>
+        `;
+        tableBody.appendChild(tr);
+      });
+    }
+  }
 }
 
 function renderEventsList() {
