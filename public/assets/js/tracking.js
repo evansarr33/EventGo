@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase } from './supabaseClient.js';
+import { supabase, getEventQueryParts } from './supabaseClient.js';
 
 const form = document.querySelector('#tracking-form');
 const feedback = document.querySelector('#tracking-feedback');
@@ -46,6 +46,13 @@ function formatDate(date) {
   });
 }
 
+function parseDateValue(value) {
+  if (!value) return null;
+  const stringValue = value.toString();
+  const iso = stringValue.includes('T') ? stringValue : `${stringValue}T00:00`;
+  return new Date(iso);
+}
+
 function formatCurrency(value) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value || 0));
 }
@@ -57,7 +64,7 @@ function supervisionLabel(mode) {
 }
 
 function computeEventRange(event, nights) {
-  let start = event?.start_date || null;
+  let start = event?.start_date || event?.date || null;
   let end = event?.end_date || start;
   if (nights?.length) {
     const sorted = nights
@@ -66,7 +73,7 @@ function computeEventRange(event, nights) {
       .sort();
     const latest = sorted[sorted.length - 1];
     if (latest) {
-      const endDate = new Date(`${latest}T00:00`);
+      const endDate = parseDateValue(latest);
       endDate.setDate(endDate.getDate() + 1);
       end = endDate.toISOString().slice(0, 10);
     }
@@ -82,8 +89,8 @@ function formatRange(start, end) {
   if (!end || end === start) {
     return formatDate(start);
   }
-  const startDate = new Date(`${start}T00:00`);
-  const endDate = new Date(`${end}T00:00`);
+  const startDate = parseDateValue(start);
+  const endDate = parseDateValue(end);
   const sameMonth = startDate.getMonth() === endDate.getMonth();
   const sameYear = startDate.getFullYear() === endDate.getFullYear();
   const startOptions = { day: '2-digit', month: sameMonth ? undefined : 'long', year: sameYear ? undefined : 'numeric' };
@@ -218,12 +225,13 @@ async function lookup(reference, email) {
   }
 
   const normalizedEmail = email.trim().toLowerCase();
+  const { select: eventSelect } = await getEventQueryParts();
+
   let query = supabase
     .from('pre_registrations')
     .select(
       `id,status,qty,plan,transport_key,pickup_key,selected_addons,estimated_total,created_at,updated_at,payment_intent_id,insurance_option,insurance_amount,base_subtotal,loyalty_opt_in,
-       events(id,title,city,start_date,end_date,status,min_to_confirm,max_seats,base_price,description,supervision_mode,
-              event_transports(key,label),pickup_points(key,label),event_addons(key,label,price))`
+       events(${eventSelect})`
     )
     .ilike('email', normalizedEmail);
 

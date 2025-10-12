@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase } from './supabaseClient.js';
+import { supabase, getEventQueryParts } from './supabaseClient.js';
 
 const state = {
   session: null,
@@ -7,7 +7,8 @@ const state = {
   trips: [],
   activeThread: null,
   threadsByRegistration: {},
-  loadingTrips: false
+  loadingTrips: false,
+  schema: null
 };
 
 function supervisionLabel(mode) {
@@ -40,7 +41,8 @@ function statusBadge(status) {
 
 function formatDate(date) {
   if (!date) return 'Date à confirmer';
-  return new Date(`${date}T00:00`).toLocaleDateString('fr-FR', {
+  const isoValue = typeof date === 'string' && date.includes('T') ? date : `${date}T00:00`;
+  return new Date(isoValue).toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'short',
     year: 'numeric'
@@ -125,11 +127,14 @@ async function loadTrips() {
   state.loadingTrips = true;
   renderTrips();
 
+  const { select: eventFields, schema } = await getEventQueryParts({ includeRelations: false });
+  state.schema = schema;
+
   const { data, error } = await supabase
     .from('pre_registrations')
     .select(
       `id,created_at,status,plan,qty,estimated_total,insurance_option,insurance_amount,base_subtotal,loyalty_opt_in,selected_addons,
-       events(id,title,city,start_date,end_date,supervision_mode),
+       events(${eventFields}),
        support_threads(id,status,created_at)`
     )
     .eq('user_id', state.session.user.id)
@@ -210,6 +215,8 @@ function renderTrips() {
     const badge = statusBadge(trip.status);
     const event = trip.events || {};
     const supervision = supervisionLabel(event.supervision_mode);
+    const startDate = event.start_date || event.date || null;
+    const endDate = event.end_date || startDate;
 
     card.innerHTML = `
       <header>
@@ -217,7 +224,9 @@ function renderTrips() {
           <h3 style="margin:0;">${event.title || 'Évènement à confirmer'}</h3>
           <div class="client-trip-meta">
             <span>📍 ${event.city || 'Ville à confirmer'}</span>
-            <span>🗓️ ${formatDate(event.start_date)}${event.end_date ? ' → ' + formatDate(event.end_date) : ''}</span>
+            <span>🗓️ ${startDate ? formatDate(startDate) : 'Dates à confirmer'}${
+              endDate && endDate !== startDate ? ' → ' + formatDate(endDate) : ''
+            }</span>
             <span>🧭 ${supervision}</span>
           </div>
         </div>

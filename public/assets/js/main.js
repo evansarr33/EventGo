@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase } from './supabaseClient.js';
+import { supabase, getEventQueryParts } from './supabaseClient.js';
 
 const state = {
   events: [],
@@ -15,13 +15,17 @@ const state = {
   deepLinkId: null,
   session: null,
   profile: null,
-  authReady: false
+  authReady: false,
+  schema: null
 };
 
 function formatDate(date, options = {}) {
   if (!date) return '';
-  const base = typeof date === 'string' ? date : date.toISOString().slice(0, 10);
-  return new Date(`${base}T00:00`).toLocaleDateString('fr-FR', {
+  const isoValue =
+    typeof date === 'string'
+      ? (date.includes('T') ? date : `${date}T00:00`)
+      : date.toISOString();
+  return new Date(isoValue).toLocaleDateString('fr-FR', {
     weekday: 'short',
     day: '2-digit',
     month: 'short',
@@ -35,8 +39,8 @@ function formatRange(start, end) {
   if (!end || end === start) {
     return formatDate(start, { weekday: 'long' });
   }
-  const startDate = new Date(`${start}T00:00`);
-  const endDate = new Date(`${end}T00:00`);
+  const startDate = parseDateValue(start);
+  const endDate = parseDateValue(end);
   const sameMonth = startDate.getMonth() === endDate.getMonth();
   const sameYear = startDate.getFullYear() === endDate.getFullYear();
   const startOptions = { day: '2-digit', month: sameMonth ? undefined : 'short', year: sameYear ? undefined : 'numeric' };
@@ -50,6 +54,13 @@ function formatRange(start, end) {
 function supervisionLabel(mode) {
   if (mode === 'autonomie') return 'En autonomie';
   return 'Accompagné par EventGo';
+}
+
+function parseDateValue(value) {
+  if (!value) return null;
+  const stringValue = value.toString();
+  const iso = stringValue.includes('T') ? stringValue : `${stringValue}T00:00`;
+  return new Date(iso);
 }
 
 function formatCurrency(value) {
@@ -133,7 +144,7 @@ function normalizeEvent(raw) {
         }))
     : [];
 
-  let startDate = raw.start_date || null;
+  let startDate = raw.start_date || raw.date || null;
   let endDate = raw.end_date || startDate;
   if (nights.length > 0) {
     const earliestNight = nights
@@ -212,17 +223,12 @@ async function fetchEvents() {
   state.error = null;
   renderEvents();
 
-  const { data, error } = await supabase
-    .from('events')
-    .select(
-      `id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
-       event_itinerary_days(id,day_index,title,summary,date),
-       event_transports(id,key,label,price),
-       pickup_points(id,key,label),
-       event_addons(id,key,label,price)`
-    )
-    .in('status', ['published', 'confirmed'])
-    .order('start_date', { ascending: true });
+  const { select, orderColumn, schema } = await getEventQueryParts();
+  let query = supabase.from('events').select(select).in('status', ['published', 'confirmed']);
+  if (orderColumn) {
+    query = query.order(orderColumn, { ascending: true });
+  }
+  const { data, error } = await query;
 
   if (error) {
     console.error(error);
@@ -232,7 +238,16 @@ async function fetchEvents() {
     return;
   }
 
+  state.schema = schema;
+
   const normalized = Array.isArray(data) ? data.map(normalizeEvent) : [];
+  normalized.sort((a, b) => {
+    const aDate = parseDateValue(a.startDate);
+    const bDate = parseDateValue(b.startDate);
+    const aTime = aDate ? aDate.getTime() : Number.MAX_SAFE_INTEGER;
+    const bTime = bDate ? bDate.getTime() : Number.MAX_SAFE_INTEGER;
+    return aTime - bTime;
+  });
   const eventIds = normalized.map((event) => event.id);
 
   let statsByEvent = {};

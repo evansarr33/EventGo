@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient.js';
+import { supabase, getEventQueryParts, getEventSchema } from './supabaseClient.js';
 import { defaultSettings } from './settings.js';
 
 const TAB_TITLES = {
@@ -28,7 +28,8 @@ const state = {
     pickups: [],
     nights: [],
     addons: []
-  }
+  },
+  schema: null
 };
 
 function formatCurrency(value) {
@@ -37,7 +38,8 @@ function formatCurrency(value) {
 
 function formatDate(date, options = {}) {
   if (!date) return '';
-  return new Date(`${date}T00:00`).toLocaleDateString('fr-FR', {
+  const isoValue = typeof date === 'string' && date.includes('T') ? date : `${date}T00:00`;
+  return new Date(isoValue).toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -135,7 +137,7 @@ function normalizeEvent(raw) {
       type: 'addon'
     }));
 
-  let startDate = raw.start_date || null;
+  let startDate = raw.start_date || raw.date || null;
   let endDate = raw.end_date || startDate;
   if (!endDate && nights.length > 0) {
     const sortedNights = nights
@@ -671,6 +673,17 @@ function resetEventForm() {
   renderAllCollections();
   document.querySelector('#event-form-feedback').textContent = '';
   document.querySelector('#event-form-feedback').className = '';
+  updateEventFormHelper();
+}
+
+function updateEventFormHelper() {
+  const helper = document.querySelector('#event-helper');
+  if (!helper) return;
+  if (state.schema?.useLegacyDate) {
+    helper.textContent = 'Compatibilité Supabase : utilisez les nuitées pour gérer les séjours multi-jours.';
+  } else {
+    helper.textContent = 'Nouveaux formats multi-jours disponibles';
+  }
 }
 
 async function syncCollection(table, eventId, items) {
@@ -733,12 +746,13 @@ async function handleEventFormSubmit(event) {
     const nightAddons = sanitizeNights(state.formCollections.nights);
     const otherAddons = sanitizeAddons(state.formCollections.addons);
 
+    const schema = state.schema || (await getEventSchema());
+    state.schema = schema;
+
     const startDate = form.date.value;
     const basePayload = {
       title: form.title.value.trim(),
       city: form.city.value.trim(),
-      start_date: startDate,
-      end_date: form.endDate.value || null,
       supervision_mode: form.supervisionMode.value,
       organizer_label: 'EventGo',
       category: form.category.value,
@@ -749,6 +763,13 @@ async function handleEventFormSubmit(event) {
       image_url: form.imageUrl.value.trim() || null,
       status: form.status.value
     };
+
+    if (schema?.useLegacyDate) {
+      basePayload.date = startDate;
+    } else {
+      basePayload.start_date = startDate;
+      basePayload.end_date = form.endDate.value || null;
+    }
 
     if (!startDate) {
       throw new Error('Merci de renseigner la date de début.');
@@ -780,21 +801,20 @@ async function handleEventFormSubmit(event) {
 }
 
 async function loadData() {
-  const { data: eventsData, error: eventsError } = await supabase
-    .from('events')
-    .select(
-      `id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
-       event_transports(id,key,label,price),
-       pickup_points(id,key,label),
-       event_addons(id,key,label,price)`
-    )
-    .order('start_date', { ascending: true });
+  const { select, orderColumn, schema } = await getEventQueryParts();
+  let query = supabase.from('events').select(select);
+  if (orderColumn) {
+    query = query.order(orderColumn, { ascending: true });
+  }
+  const { data: eventsData, error: eventsError } = await query;
 
   if (eventsError) {
     console.error(eventsError);
     return;
   }
 
+  state.schema = schema;
+  updateEventFormHelper();
   state.events = Array.isArray(eventsData) ? eventsData.map(normalizeEvent) : [];
 
   const { data: registrationsData, error: registrationsError } = await supabase
@@ -867,12 +887,10 @@ async function duplicateEvent(eventId) {
   const original = state.events.find((item) => item.id === eventId);
   if (!original) return;
 
+  const schema = state.schema || (await getEventSchema());
   const payload = {
     title: `${original.title} (copie)`,
     city: original.city,
-    date: original.startDate,
-    start_date: original.startDate,
-    end_date: original.endDate || null,
     supervision_mode: original.supervisionMode || 'accompagne',
     organizer_label: original.organizerLabel || 'EventGo',
     category: original.category,
@@ -883,6 +901,13 @@ async function duplicateEvent(eventId) {
     image_url: original.imageUrl,
     status: 'draft'
   };
+
+  if (schema?.useLegacyDate) {
+    payload.date = original.startDate;
+  } else {
+    payload.start_date = original.startDate;
+    payload.end_date = original.endDate || null;
+  }
 
   const { data, error } = await supabase.from('events').insert(payload).select('id').single();
   if (error) throw error;

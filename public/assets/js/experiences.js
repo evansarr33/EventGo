@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase } from './supabaseClient.js';
+import { supabase, getEventQueryParts } from './supabaseClient.js';
 
 const catalog = document.querySelector('#experiences-catalog');
 const statCount = document.querySelector('#experiences-count');
@@ -63,7 +63,7 @@ function normalizeEvent(raw) {
     .filter((item) => !item.key?.startsWith('night-'))
     .map((item) => ({ key: item.key || slugify(item.label), label: item.label, price: Number(item.price || 0) }));
 
-  let startDate = raw.start_date || null;
+  let startDate = raw.start_date || raw.date || null;
   let endDate = raw.end_date || startDate;
   if (nights.length) {
     const latestNight = nights
@@ -111,25 +111,33 @@ function normalizeEvent(raw) {
 
 function getDurationType(event) {
   if (!event.startDate) return 'day';
-  const start = new Date(`${event.startDate}T00:00`);
-  const end = new Date(`${(event.endDate || event.startDate)}T00:00`);
+  const start = parseDateValue(event.startDate);
+  const end = parseDateValue(event.endDate || event.startDate);
   const diff = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24))); // days difference
   if (diff <= 1) return 'day';
   if (diff <= 3) return 'weekend';
   return 'long';
 }
 
+function parseDateValue(value) {
+  if (!value) return null;
+  const stringValue = value.toString();
+  const iso = stringValue.includes('T') ? stringValue : `${stringValue}T00:00`;
+  return new Date(iso);
+}
+
 function formatRange(event) {
   if (!event.startDate) return 'Dates à confirmer';
+  const toDate = (value) => (value && value.includes('T') ? new Date(value) : new Date(`${value}T00:00`));
   if (!event.endDate || event.endDate === event.startDate) {
-    return new Date(`${event.startDate}T00:00`).toLocaleDateString('fr-FR', {
+    return toDate(event.startDate).toLocaleDateString('fr-FR', {
       weekday: 'long',
       day: '2-digit',
       month: 'long'
     });
   }
-  const startDate = new Date(`${event.startDate}T00:00`);
-  const endDate = new Date(`${event.endDate}T00:00`);
+  const startDate = toDate(event.startDate);
+  const endDate = toDate(event.endDate);
   const sameMonth = startDate.getMonth() === endDate.getMonth();
   const sameYear = startDate.getFullYear() === endDate.getFullYear();
   const startOptions = { day: '2-digit', month: sameMonth ? undefined : 'long', year: sameYear ? undefined : 'numeric' };
@@ -273,16 +281,12 @@ async function fetchEvents() {
   errorMessage = '';
   renderCatalog();
 
-  const { data, error } = await supabase
-    .from('events')
-    .select(
-      `id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label,
-        event_transports(id,key,label,price),
-        pickup_points(id,key,label),
-        event_addons(id,key,label,price)`
-    )
-    .in('status', ['published', 'confirmed'])
-    .order('start_date', { ascending: true });
+  const { select, orderColumn } = await getEventQueryParts();
+  let query = supabase.from('events').select(select).in('status', ['published', 'confirmed']);
+  if (orderColumn) {
+    query = query.order(orderColumn, { ascending: true });
+  }
+  const { data, error } = await query;
 
   if (error) {
     console.error(error);
@@ -293,6 +297,13 @@ async function fetchEvents() {
   }
 
   const normalized = Array.isArray(data) ? data.map(normalizeEvent) : [];
+  normalized.sort((a, b) => {
+    const aDate = parseDateValue(a.startDate || '');
+    const bDate = parseDateValue(b.startDate || '');
+    const aTime = aDate ? aDate.getTime() : Number.MAX_SAFE_INTEGER;
+    const bTime = bDate ? bDate.getTime() : Number.MAX_SAFE_INTEGER;
+    return aTime - bTime;
+  });
   const eventIds = normalized.map((event) => event.id);
   let statsByEvent = {};
 
