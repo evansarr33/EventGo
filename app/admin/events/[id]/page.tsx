@@ -30,7 +30,7 @@ export default async function AdminEventEditPage({ params }: { params: { id: str
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Modifier l'évènement</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">Modifier l’évènement</h1>
         <p className="text-sm text-slate-600">Mettez à jour les informations, quotas et options.</p>
       </div>
       <AdminEventForm event={event} />

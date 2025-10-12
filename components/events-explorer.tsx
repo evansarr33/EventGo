@@ -27,7 +27,7 @@ export function EventsExplorer({ events }: { events: EventRecord[] }) {
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-          Aucun événement ne correspond à vos filtres. Modifiez votre recherche pour découvrir d'autres départs.
+          Aucun événement ne correspond à vos filtres. Modifiez votre recherche pour découvrir d’autres départs.
         </p>
       )}
     </div>
