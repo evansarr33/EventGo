@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EventGo — Espace Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body class="admin-body">
+    <section id="login-view" class="login-wrapper">
+      <div class="login-card">
+        <div>
+          <h1 style="margin: 0;">Espace EventGo</h1>
+          <p style="margin: 0.5rem 0 0; color: rgba(226, 232, 240, 0.7);">
+            Connectez-vous pour piloter vos évènements, vos nuitées et les invitations Stripe.
+          </p>
+        </div>
+        <form id="login-form" class="form-grid" style="gap: 1rem;">
+          <label>
+            Email
+            <input type="email" name="email" value="admin@eventgo.fr" required />
+          </label>
+          <label>
+            Mot de passe
+            <input type="password" name="password" value="eventgo2024" required />
+          </label>
+          <div id="login-feedback" role="alert"></div>
+          <button type="submit" class="button">Se connecter</button>
+        </form>
+      </div>
+    </section>
+
+    <div id="admin-app" class="admin-shell" hidden>
+      <aside class="admin-sidebar">
+        <div class="admin-sidebar__brand">EventGo Ops</div>
+        <div class="admin-sidebar__links">
+          <button class="sidebar-link active" data-tab="dashboard">Accueil & KPIs</button>
+          <button class="sidebar-link" data-tab="events">Annonces & programmes</button>
+          <button class="sidebar-link" data-tab="clients">Clients & fidélité</button>
+          <button class="sidebar-link" data-tab="registrations">Support & pré-inscriptions</button>
+          <button class="sidebar-link" data-tab="settings">Paramètres</button>
+        </div>
+        <button id="logout-btn" class="nav-link" style="margin-top: auto;">Déconnexion</button>
+      </aside>
+      <div class="admin-main">
+        <header class="admin-header">
+          <div class="admin-header__title">
+            <h1 id="admin-title">Accueil & KPIs</h1>
+            <p>Pilotez les départs 100% EventGo : supervision, fidélité et paiements.</p>
+          </div>
+        </header>
+
+        <div class="tab-panels">
+          <section data-tab-panel="dashboard">
+            <div class="admin-metrics">
+              <article class="metric-card">
+                <span class="metric-label">Annonces actives</span>
+                <strong id="metric-active-events">0</strong>
+              </article>
+              <article class="metric-card">
+                <span class="metric-label">Remplissage moyen</span>
+                <strong id="metric-avg-fill">0%</strong>
+              </article>
+              <article class="metric-card">
+                <span class="metric-label">Clients fidélité</span>
+                <strong id="metric-loyalty-clients">0</strong>
+              </article>
+              <article class="metric-card">
+                <span class="metric-label">Mode accompagné</span>
+                <strong id="metric-accompagne">0</strong>
+              </article>
+            </div>
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2>Vue générale</h2>
+                <p>Suivi des annonces EventGo et des seuils à atteindre</p>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Évènement</th>
+                    <th>Catégorie</th>
+                    <th>Départ</th>
+                    <th>Min</th>
+                    <th>Max</th>
+                    <th>Pré-inscrits</th>
+                    <th>% Seuil</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-events"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section data-tab-panel="events" hidden>
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2 id="event-form-legend">Créer un nouvel évènement</h2>
+                <div class="badge-chip" id="event-helper">Nouveaux formats multi-jours disponibles</div>
+              </div>
+              <form id="event-form" class="admin-form-grid">
+                <div class="admin-form-grid two-cols">
+                  <label>
+                    Titre
+                    <input type="text" name="title" required />
+                  </label>
+                  <label>
+                    Ville de départ
+                    <input type="text" name="city" value="Bordeaux" required />
+                  </label>
+                  <label>
+                    Date de début
+                    <input type="date" name="date" required />
+                  </label>
+                  <label>
+                    Date de fin
+                    <input type="date" name="endDate" />
+                  </label>
+                  <label>
+                    Mode de supervision
+                    <select name="supervisionMode">
+                      <option value="accompagne">Accompagné EventGo</option>
+                      <option value="autonomie">En autonomie encadrée</option>
+                    </select>
+                  </label>
+                  <label>
+                    Catégorie
+                    <select name="category">
+                      <option value="Sport">Sport</option>
+                      <option value="Concert">Concert</option>
+                      <option value="City-Trip">City-Trip</option>
+                    </select>
+                  </label>
+                  <label>
+                    Statut
+                    <select name="status">
+                      <option value="draft">Brouillon</option>
+                      <option value="published">Publié</option>
+                      <option value="confirmed">Confirmé</option>
+                      <option value="closed">Clôturé</option>
+                    </select>
+                  </label>
+                  <label>
+                    Min. à atteindre
+                    <input type="number" name="minToConfirm" min="1" value="20" />
+                  </label>
+                  <label>
+                    Capacité max
+                    <input type="number" name="maxSeats" min="1" value="50" />
+                  </label>
+                  <label>
+                    Prix billet (€)
+                    <input type="number" name="basePrice" min="0" value="0" />
+                  </label>
+                  <label>
+                    URL de l’image
+                    <input type="url" name="imageUrl" placeholder="https://…" />
+                  </label>
+                </div>
+
+                <label>
+                  Description
+                  <textarea name="description" rows="4" placeholder="Détaillez l’expérience, le programme, les avantages…"></textarea>
+                </label>
+
+                <div class="admin-card" style="padding: 1.4rem; gap: 1.2rem;">
+                  <div class="admin-card__header" style="padding: 0;">
+                    <h3>Transports disponibles</h3>
+                    <button type="button" class="button ghost" data-action="add-transport">Ajouter un transport</button>
+                  </div>
+                  <div id="transport-list" class="form-collection"></div>
+                </div>
+
+                <div class="admin-card" style="padding: 1.4rem; gap: 1.2rem;">
+                  <div class="admin-card__header" style="padding: 0;">
+                    <h3>Points de ramassage</h3>
+                    <button type="button" class="button ghost" data-action="add-pickup">Ajouter un point</button>
+                  </div>
+                  <div id="pickup-list" class="form-collection"></div>
+                </div>
+
+                <div class="admin-card" style="padding: 1.4rem; gap: 1.2rem;">
+                  <div class="admin-card__header" style="padding: 0;">
+                    <h3>Nuitées</h3>
+                    <div style="display: flex; gap: 0.6rem;">
+                      <button type="button" class="button ghost" data-action="generate-nights">Générer depuis les dates</button>
+                      <button type="button" class="button ghost" data-action="add-night">Ajouter une nuitée</button>
+                    </div>
+                  </div>
+                  <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">
+                    Chaque nuitée est proposée comme add-on optionnel et sera visible dans la fiche client.
+                  </p>
+                  <div id="night-list" class="form-collection"></div>
+                </div>
+
+                <div class="admin-card" style="padding: 1.4rem; gap: 1.2rem;">
+                  <div class="admin-card__header" style="padding: 0;">
+                    <h3>Autres add-ons</h3>
+                    <button type="button" class="button ghost" data-action="add-addon">Ajouter un add-on</button>
+                  </div>
+                  <div id="addon-list" class="form-collection"></div>
+                </div>
+
+                <div id="event-form-feedback"></div>
+                <div style="display: flex; gap: 0.8rem;">
+                  <button type="submit" class="button">Enregistrer</button>
+                  <button type="button" id="event-form-reset" class="button ghost">Réinitialiser</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2>Vos évènements</h2>
+                <p>Modifier, dupliquer ou confirmer en un clic.</p>
+              </div>
+              <div id="events-list" class="events-grid"></div>
+            </div>
+          </section>
+
+          <section data-tab-panel="clients" hidden>
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2>Clients & fidélité</h2>
+                <p>Suivez l’activation du programme et les points acquis.</p>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Nom</th>
+                    <th>Email</th>
+                    <th>Fidélité</th>
+                    <th>Points</th>
+                    <th>Mise à jour</th>
+                  </tr>
+                </thead>
+                <tbody id="clients-table"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section data-tab-panel="registrations" hidden>
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2>Support & pré-inscriptions</h2>
+                <button id="export-btn" class="button ghost">Exporter en CSV</button>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Nom</th>
+                    <th>Email</th>
+                    <th>Évènement</th>
+                    <th>Formule</th>
+                    <th>Transport</th>
+                    <th>Options</th>
+                    <th>Places</th>
+                    <th>Total estimé</th>
+                    <th>Assurance</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody id="registrations-table"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section data-tab-panel="settings" hidden>
+            <div class="admin-card">
+              <div class="admin-card__header">
+                <h2>Paramètres opérationnels</h2>
+                <p>Préparez la connexion directe à Stripe Checkout.</p>
+              </div>
+              <div class="form-grid two-cols">
+                <div>
+                  <h3 style="margin: 0;">Délai de paiement</h3>
+                  <p style="margin: 0.35rem 0 0; color: var(--text-muted);">Paiement à finaliser sous <strong id="settings-deadline"></strong>.</p>
+                </div>
+                <div>
+                  <h3 style="margin: 0;">Contact support</h3>
+                  <p style="margin: 0.35rem 0 0; color: var(--text-muted);">Support : <strong id="settings-contact"></strong></p>
+                </div>
+                <div>
+                  <h3 style="margin: 0;">Clé Stripe</h3>
+                  <p style="margin: 0.35rem 0 0; color: var(--text-muted);">Publishable key : <strong id="settings-stripe"></strong></p>
+                  <p style="margin: 0.35rem 0 0;"><a id="settings-stripe-dashboard" href="#" target="_blank">Ouvrir Stripe Dashboard</a></p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="assets/js/admin.js"></script>
+  </body>
+</html>
