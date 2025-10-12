@@ -25,9 +25,9 @@ export default function HomePage() {
               minimal et finalisez votre paiement seulement quand le départ est confirmé.
             </p>
           </div>
-          <div className="rounded-xl bg-brand-50 p-6 text-brand-700">
+          <div className="max-w-sm rounded-xl bg-brand-50 p-5 text-brand-700 shadow-sm">
             <p className="font-semibold">Comment ça marche ?</p>
-            <ol className="mt-3 space-y-2 text-sm">
+            <ol className="mt-3 space-y-1.5 text-sm">
               <li>1. Pré-inscrivez-vous gratuitement.</li>
               <li>2. Recevez un email quand le seuil est atteint.</li>
               <li>3. Payez en toute sécurité via Stripe.</li>
