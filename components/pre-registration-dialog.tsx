@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import type { EventRecord, PlanType } from "@/lib/types";
 import { computePricing } from "@/lib/pricing";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Dialog } from "./ui/dialog";
@@ -19,6 +20,32 @@ interface Props {
   onClose: () => void;
 }
 
+const PLAN_OPTIONS: Array<{ value: PlanType; label: string; description: string }> = [
+  {
+    value: "event_only",
+    label: "Billet seul",
+    description: "Vous rejoignez l’évènement par vos propres moyens."
+  },
+  {
+    value: "transport_only",
+    label: "Trajet seul",
+    description: "Rejoignez le groupe au départ de Bordeaux (sans billet)."
+  },
+  {
+    value: "pack",
+    label: "Pack complet",
+    description: "Transport + billet : l’expérience clé en main par EventGo."
+  }
+];
+
+const PLAN_LABELS: Record<PlanType, string> = {
+  event_only: "Billet seul",
+  transport_only: "Trajet seul",
+  pack: "Pack complet"
+};
+
+type FeedbackState = { status: "success" | "error"; message: string } | null;
+
 export function PreRegistrationDialog({ event, open, onClose }: Props) {
   const [plan, setPlan] = useState<PlanType>("pack");
   const [transportKey, setTransportKey] = useState<string | null>(event.transports?.[0]?.key ?? null);
@@ -31,7 +58,7 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
   const [comment, setComment] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackState>(null);
   const requiresCaptcha = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 
   const pricing = useMemo(() => {
@@ -50,7 +77,8 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
     }
   }, [plan]);
 
-  async function submitForm() {
+  async function handleSubmit(eventSubmit: FormEvent<HTMLFormElement>) {
+    eventSubmit.preventDefault();
     setLoading(true);
     setFeedback(null);
     try {
@@ -75,19 +103,28 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
         const payload = await response.json();
         throw new Error(payload.error ?? "Une erreur est survenue");
       }
-      setFeedback("Pré-inscription enregistrée ! Vous allez recevoir un email de confirmation.");
+      setFeedback({
+        status: "success",
+        message: "Pré-inscription enregistrée ! Vous allez recevoir un email de confirmation."
+      });
       setFullName("");
       setEmail("");
       setAddons([]);
       setConsent(false);
       setQty(1);
+      setComment("");
       setCaptchaToken(null);
     } catch (error) {
-      setFeedback((error as Error).message);
+      setFeedback({ status: "error", message: (error as Error).message });
     } finally {
       setLoading(false);
     }
   }
+
+  const hasTransportSelection = plan !== "event_only";
+  const selectedTransport = event.transports?.find((item) => item.key === transportKey) ?? null;
+  const selectedPickup = event.pickup_points?.find((item) => item.key === pickupKey) ?? null;
+  const selectedAddons = event.addons?.filter((addon) => addons.includes(addon.key)) ?? [];
 
   return (
     <Dialog
@@ -100,39 +137,47 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
       title={`Pré-inscription — ${event.title}`}
       description="Choisissez votre formule, vos options et laissez-nous vos coordonnées. Nous vous recontactons quand le départ est confirmé."
     >
-      <div className="grid gap-6 md:grid-cols-[2fr,1fr]">
-        <div className="space-y-4">
-          <section className="space-y-2">
-            <h4 className="text-sm font-semibold uppercase text-slate-500">Plan</h4>
+      <form onSubmit={handleSubmit} className="grid gap-6 md:grid-cols-[2fr,1fr]">
+        <div className="space-y-6">
+          <section className="space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Formule</h4>
             <div className="grid gap-2 sm:grid-cols-3">
-              {[
-                { value: "event_only", label: "Billet seul" },
-                { value: "transport_only", label: "Trajet seul" },
-                { value: "pack", label: "Pack complet" }
-              ].map((item) => (
-                <button
-                  key={item.value}
-                  onClick={() => setPlan(item.value as PlanType)}
-                  className={`rounded-lg border p-3 text-sm font-medium transition ${
-                    plan === item.value
-                      ? "border-brand-500 bg-brand-50 text-brand-700"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-brand-200"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {PLAN_OPTIONS.map((option) => {
+                const isActive = plan === option.value;
+                return (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    variant="secondary"
+                    className={cn(
+                      "h-full w-full items-start justify-start text-left",
+                      "border transition-all",
+                      isActive
+                        ? "border-brand-500 bg-brand-50 text-brand-700 shadow-sm ring-2 ring-brand-200"
+                        : "hover:border-brand-200 hover:bg-brand-50/60"
+                    )}
+                    aria-pressed={isActive}
+                    onClick={() => setPlan(option.value)}
+                  >
+                    <span className="space-y-1">
+                      <span className="block text-sm font-semibold">{option.label}</span>
+                      <span className="block text-xs text-slate-500">{option.description}</span>
+                    </span>
+                  </Button>
+                );
+              })}
             </div>
           </section>
 
-          {plan !== "event_only" ? (
-            <section className="space-y-2">
-              <h4 className="text-sm font-semibold uppercase text-slate-500">Transport</h4>
+          {hasTransportSelection ? (
+            <section className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Transport</h4>
               <Select
                 value={transportKey ?? ""}
-                onChange={(event) => setTransportKey(event.target.value || null)}
+                onChange={(eventChange) => setTransportKey(eventChange.target.value || null)}
+                required
               >
-                <option value="">Sélectionner</option>
+                <option value="">Sélectionner un trajet</option>
                 {event.transports?.map((transport) => (
                   <option key={transport.id} value={transport.key}>
                     {transport.label} (+{formatCurrency(transport.price)})
@@ -142,12 +187,15 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
             </section>
           ) : null}
 
-          {plan !== "event_only" && event.pickup_points?.length ? (
-            <section className="space-y-2">
-              <h4 className="text-sm font-semibold uppercase text-slate-500">Point de ramassage</h4>
-              <Select value={pickupKey ?? ""} onChange={(event) => setPickupKey(event.target.value || null)}>
-                <option value="">À définir</option>
-                {event.pickup_points?.map((pickup) => (
+          {hasTransportSelection && event.pickup_points?.length ? (
+            <section className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Point de ramassage</h4>
+              <Select
+                value={pickupKey ?? ""}
+                onChange={(eventChange) => setPickupKey(eventChange.target.value || null)}
+              >
+                <option value="">À définir avec l’équipe</option>
+                {event.pickup_points.map((pickup) => (
                   <option key={pickup.id} value={pickup.key}>
                     {pickup.label}
                   </option>
@@ -157,13 +205,13 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
           ) : null}
 
           {event.addons?.length ? (
-            <section className="space-y-2">
-              <h4 className="text-sm font-semibold uppercase text-slate-500">Options</h4>
-              <div className="space-y-2">
+            <section className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Options</h4>
+              <div className="space-y-3">
                 {event.addons.map((addon) => {
                   const checked = addons.includes(addon.key);
                   return (
-                    <label key={addon.id} className="flex items-start gap-3 text-sm">
+                    <label key={addon.id} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white/80 p-3 text-sm shadow-sm">
                       <Checkbox
                         checked={checked}
                         onChange={(changeEvent) => {
@@ -175,10 +223,9 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
                           );
                         }}
                       />
-                      <span>
-                        <span className="font-medium text-slate-800">{addon.label}</span>
-                        <br />
-                        <span className="text-slate-500">{formatCurrency(addon.price)}</span>
+                      <span className="space-y-1">
+                        <span className="block font-semibold text-slate-800">{addon.label}</span>
+                        <span className="block text-xs text-slate-500">{formatCurrency(addon.price)}</span>
                       </span>
                     </label>
                   );
@@ -188,68 +235,111 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
           ) : null}
 
           <section className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="qty">Participants</Label>
               <Input
                 id="qty"
                 type="number"
                 min={1}
                 value={qty}
-                onChange={(event) => setQty(Number(event.target.value))}
+                onChange={(eventChange) => setQty(Number(eventChange.target.value))}
+                className="h-11"
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="fullName">Nom complet</Label>
-              <Input id="fullName" value={fullName} onChange={(event) => setFullName(event.target.value)} />
+              <Input
+                id="fullName"
+                value={fullName}
+                onChange={(eventChange) => setFullName(eventChange.target.value)}
+                className="h-11"
+                required
+              />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(eventChange) => setEmail(eventChange.target.value)}
+                className="h-11"
+                required
               />
             </div>
-            <div className="space-y-1 md:col-span-2">
+            <div className="space-y-2 md:col-span-2">
               <Label htmlFor="comment">Informations complémentaires (optionnel)</Label>
               <Textarea
                 id="comment"
                 rows={3}
                 value={comment}
-                onChange={(event) => setComment(event.target.value)}
+                onChange={(eventChange) => setComment(eventChange.target.value)}
               />
             </div>
           </section>
 
-          <label className="flex items-start gap-3 text-sm text-slate-600">
-            <Checkbox checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+          <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white/70 p-4 text-sm text-slate-600 shadow-sm">
+            <Checkbox checked={consent} onChange={(eventChange) => setConsent(eventChange.target.checked)} />
             <span>
-              J'accepte d'être recontacté pour confirmer ma place et payer si le minimum est atteint. Voir la politique de
+              J’accepte d’être recontacté pour confirmer ma place et payer si le minimum est atteint. Voir la politique de
               confidentialité.
             </span>
           </label>
         </div>
-        <aside className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h4 className="text-sm font-semibold uppercase text-slate-500">Récapitulatif</h4>
-          <div className="space-y-2 text-sm text-slate-600">
-            <div className="flex justify-between">
-              <span>Plan</span>
-              <span>{plan}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Participants</span>
-              <span>{qty}</span>
-            </div>
-            <div className="flex justify-between text-base font-semibold text-slate-900">
+        <aside className="space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5">
+          <div className="space-y-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Récapitulatif</h4>
+            <dl className="space-y-3 text-sm text-slate-600">
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-slate-500">Formule</dt>
+                <dd className="font-medium text-slate-900">{PLAN_LABELS[plan]}</dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-slate-500">Participants</dt>
+                <dd className="font-medium text-slate-900">{qty}</dd>
+              </div>
+              {selectedTransport ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-slate-500">Transport</dt>
+                  <dd className="text-right font-medium text-slate-900">
+                    <span className="block">{selectedTransport.label}</span>
+                    <span className="block text-xs text-slate-500">+{formatCurrency(selectedTransport.price)}</span>
+                  </dd>
+                </div>
+              ) : null}
+              {selectedPickup ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-slate-500">Ramassage</dt>
+                  <dd className="text-right text-slate-900">{selectedPickup.label}</dd>
+                </div>
+              ) : null}
+              {selectedAddons.length ? (
+                <div className="space-y-1">
+                  <dt className="text-slate-500">Options</dt>
+                  <dd className="space-y-1">
+                    {selectedAddons.map((addon) => (
+                      <div key={addon.id} className="flex justify-between gap-2 text-xs">
+                        <span className="text-slate-600">{addon.label}</span>
+                        <span className="font-medium text-slate-900">{formatCurrency(addon.price)}</span>
+                      </div>
+                    ))}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+          <div className="space-y-2 rounded-lg bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between text-base font-semibold text-slate-900">
               <span>Total estimé</span>
               <span>{formatCurrency(pricing.total)}</span>
             </div>
-            <p className="text-xs text-slate-500">
-              Montant indicatif. Le calcul final est effectué avant le paiement Stripe.
-            </p>
+            <p className="text-xs text-slate-500">Montant indicatif. Le calcul final est effectué avant le paiement Stripe.</p>
           </div>
-          <Button onClick={submitForm} disabled={loading || !consent || (requiresCaptcha && !captchaToken)}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={loading || !consent || (requiresCaptcha && !captchaToken)}
+          >
             {loading ? "Envoi en cours..." : "Valider la pré-inscription"}
           </Button>
           {requiresCaptcha ? (
@@ -258,9 +348,21 @@ export function PreRegistrationDialog({ event, open, onClose }: Props) {
               <p>Cette vérification protège le formulaire contre les robots.</p>
             </div>
           ) : null}
-          {feedback ? <p className="text-sm text-brand-600">{feedback}</p> : null}
+          {feedback ? (
+            <p
+              className={cn(
+                "rounded-lg p-3 text-sm",
+                feedback.status === "success"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-red-50 text-red-600"
+              )}
+              role="status"
+            >
+              {feedback.message}
+            </p>
+          ) : null}
         </aside>
-      </div>
+      </form>
     </Dialog>
   );
 }

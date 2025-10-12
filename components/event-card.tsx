@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import { ArrowRight } from "lucide-react";
 import type { EventRecord } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -31,7 +32,7 @@ export function EventCard({ event }: { event: EventRecord }) {
         </div>
       ) : (
         <div className="flex h-48 items-center justify-center bg-slate-100 text-slate-500">
-          Pas d'image disponible
+          Pas d’image disponible
         </div>
       )}
       <div className="flex flex-1 flex-col gap-4 p-5">
@@ -63,8 +64,14 @@ export function EventCard({ event }: { event: EventRecord }) {
           <p className="text-sm text-slate-600">
             À partir de <span className="font-semibold text-slate-900">{formatCurrency(basePrice)}</span>
           </p>
-          <Button onClick={() => setOpen(true)} disabled={event.status === "closed"}>
-            Pré-réserver
+          <Button
+            onClick={() => setOpen(true)}
+            disabled={event.status === "closed"}
+            size="lg"
+            className="w-full justify-between"
+          >
+            <span>Pré-réserver</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </div>

@@ -65,6 +65,14 @@ Toujours aucune dépendance NPM : tout est piloté côté navigateur avec des mo
 - Module **Pré-inscriptions** (au sein du support) : filtre par statut, aperçu de l’assurance choisie, exports CSV, envoi d’invitations de paiement (workflow Stripe à brancher côté API).
 - Paramètres : rappel des clés Stripe (publiques & secrètes), Turnstile/hCaptcha, réglages de délais, mentions sur la production 100% EventGo.
 
+## Mises à jour UI récentes
+
+- Harmonisation des composants de formulaire (inputs, select, textarea, checkbox) avec un focus state accentué, un fond clair uniforme et un chevron custom pour les listes déroulantes afin d'améliorer la lisibilité sur fond blanc.
+- Refonte du dialogue de pré-inscription : navigation clavier corrigée, segmentation des formules sous forme de cartes sélectionnables, récapitulatif enrichi (plan, transport, options) et feedback contextualisé (succès/erreur).
+- Uniformisation des boutons (`Button`) avec variantes (primaire, secondaire, ghost, lien) et tailles, permettant de réutiliser un même composant stylé pour les CTA, les actions secondaires et les contrôles dans les modales.
+- Filtres catalogue retravaillés : card translucide avec blur léger, labels typés en uppercase et champs d'une hauteur homogène pour une lecture plus claire.
+- Carte évènementielle : CTA agrandi avec icône directionnelle afin de rendre l'action de pré-réservation plus visible.
+
 ## Paramétrage Supabase & schéma de référence
 
 Le client Supabase (`supabaseClient.js`) est initialisé avec l’URL et la clé anonyme fournies dans le brief. Pour un déploiement production, prévoyez de proxifier la clé anonyme et d’injecter la clé service (pour les scripts d’administration) uniquement côté serveur.
@@ -109,6 +117,14 @@ Créez vos comptes admin/staff dans Supabase Auth et assignez un rôle personnal
 - Connecter Stripe (Checkout/Payment Links) + webhook pour basculer automatiquement les statuts en `paid`, créditer les points fidélité et notifier les clients.
 - Mettre en place un système de logs/audit (Sentry, table `audit_logs`) pour tracer les actions back-office.
 - Ajouter les KPI avancés (CA estimé vs payé, taux de conversion, points distribués) et les exports filtrés par statut.
+
+## Style & UX — prochaines étapes
+
+- Étendre les nouveaux styles aux vues admin (tableaux, formulaires, boutons) pour garantir une identité cohérente entre front public et back-office.
+- Introduire des messages d'erreur inline sur chaque champ du formulaire de pré-inscription (ex. email invalide, quantité négative) et gérer les retours Supabase/Turnstile au niveau champ.
+- Prévoir un mode sombre ou une variante contrastée pour les utilisateurs en accessibilité renforcée (WCAG AAA sur CTA et textes clés).
+- Ajouter des transitions micro-interactions (hover sur cartes, progression animée) et un état skeleton pour le chargement des événements.
+- Mutualiser les textes légaux (lien vers la politique de confidentialité) dans un composant typographique partagé afin d'éviter les duplications.
 
 ## Licence
 

@@ -328,7 +328,7 @@ export function AdminEventForm({ event }: Props) {
             </div>
           ))}
           {!addons.length ? (
-            <p className="text-sm text-slate-500">Aucune option n'a encore été configurée.</p>
+            <p className="text-sm text-slate-500">Aucune option n’a encore été configurée.</p>
           ) : null}
         </div>
       </section>
