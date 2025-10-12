@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EventGo — Comment ça marche ?</title>
+    <meta
+      name="description"
+      content="Découvrez le parcours EventGo : pré-inscription, confirmation du seuil, paiement Stripe et accompagnement terrain pour vos voyages partagés."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container topbar">
+        <div class="brand">
+          <span class="brand__logo">EventGo</span>
+          <span class="brand__baseline">Le goût du voyage partagé</span>
+        </div>
+        <div class="topbar__actions">
+          <button class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-navigation">
+            <span>Menu</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+          <nav id="site-navigation" class="primary-nav" data-nav>
+            <a data-nav-link href="/" class="primary-nav__link">Accueil</a>
+            <a data-nav-link href="/experiences.html" class="primary-nav__link">Expériences</a>
+            <a data-nav-link href="/comment-ca-marche.html" class="primary-nav__link">Fonctionnement</a>
+            <a data-nav-link href="/entreprises.html" class="primary-nav__link">Entreprises</a>
+            <a data-nav-link href="/contact.html" class="primary-nav__link">Contact</a>
+            <a data-nav-link href="/suivi.html" class="primary-nav__link">Suivi client</a>
+            <a data-nav-link href="/espace-client.html" class="primary-nav__link highlight">Espace client</a>
+          </nav>
+          <a class="nav-link" href="/admin">Admin EventGo</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <section class="container section page-intro">
+        <div class="section-heading">
+          <span class="eyebrow">Parcours voyageur</span>
+          <h1>Votre expérience EventGo en 4 étapes</h1>
+          <p>
+            Les sorties EventGo sont imaginées et encadrées par nos responsables. Vous découvrez l’expérience, vous vous pré-inscrivez avec vos options puis vous confirmez votre place uniquement lorsque le départ est validé.
+          </p>
+          <p class="alert info">Aucun partenaire externe ne publie d’annonce : chaque voyage est opéré par EventGo. Selon le format, un responsable vous accompagne ou nous préparons un mode «&nbsp;En autonomie&nbsp;» avec brief complet.</p>
+        </div>
+        <div class="timeline">
+          <div class="timeline-step">
+            <div class="timeline-step__number">1</div>
+            <div>
+              <h3>Je découvre et je me projette</h3>
+              <p>
+                Parcourez le catalogue, visualisez les transports disponibles, les nuitées et l’encadrement («&nbsp;En autonomie&nbsp;» ou accompagné). Chaque fiche détaille le minimum de voyageurs à réunir.
+              </p>
+            </div>
+          </div>
+          <div class="timeline-step">
+            <div class="timeline-step__number">2</div>
+            <div>
+              <h3>Je bloque ma pré-inscription</h3>
+              <p>
+                Connectez-vous à votre espace client, choisissez votre plan (billet, transport ou pack), vos nuitées, assurez-vous via l’assurance partielle ou totale incluse, puis validez avec le captcha.
+              </p>
+            </div>
+          </div>
+          <div class="timeline-step">
+            <div class="timeline-step__number">3</div>
+            <div>
+              <h3>Je confirme mon paiement</h3>
+              <p>
+                Dès que le seuil minimum est atteint, vous recevez un email EventGo avec votre lien Stripe personnel. Vous disposez d’un délai sécurisé pour régler et confirmer définitivement votre place.
+              </p>
+            </div>
+          </div>
+          <div class="timeline-step">
+            <div class="timeline-step__number">4</div>
+            <div>
+              <h3>Je pars sereinement</h3>
+              <p>
+                Votre dossier passe en statut «&nbsp;Payé&nbsp;». Vous recevez les informations pratiques, vos documents de voyage et, si le départ est accompagné, le contact du responsable EventGo.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="container section" id="automation">
+        <div class="automation-grid">
+          <article>
+            <h2>Ce que nous gérons pour vous</h2>
+            <ul class="checklist">
+              <li>Emails automatiques : accusé de réception, seuil atteint, rappel de paiement J-1, confirmation finale.</li>
+              <li>Lien Stripe individuel et sécurisé dès que votre départ passe en statut confirmé.</li>
+              <li>Assurance annulation partielle (25&nbsp;%) ou totale (35&nbsp;%) appliquée à votre panier.</li>
+              <li>Suivi en ligne : statut, options choisies, fil de discussion avec l’équipe EventGo.</li>
+            </ul>
+          </article>
+          <article class="card-muted">
+            <h3>À venir</h3>
+            <p>
+              Nous préparons l’ajout de billets numériques individuels, du suivi des points fidélité en temps réel et de nouvelles options d’assistance 24/7.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="container section" id="faq">
+        <div class="section-heading">
+          <span class="eyebrow">FAQ</span>
+          <h2>Vos questions fréquentes</h2>
+        </div>
+        <div class="faq-grid">
+          <details open>
+            <summary>Quand saurai-je si le départ est confirmé&nbsp;?</summary>
+            <p>
+              Vous suivez la progression directement depuis la page de suivi. Une fois le seuil atteint, vous recevez un email et une notification dans l’espace client avec la date limite de paiement.
+            </p>
+          </details>
+          <details>
+            <summary>Puis-je choisir mon mode d’encadrement&nbsp;?</summary>
+            <p>
+              Chaque fiche précise si le voyage est «&nbsp;Accompagné&nbsp;» par un responsable EventGo ou «&nbsp;En autonomie&nbsp;». Dans les deux cas, nous préparons votre dossier complet et restons joignables par chat.
+            </p>
+          </details>
+          <details>
+            <summary>Que couvrent les assurances proposées&nbsp;?</summary>
+            <p>
+              L’assurance partielle (25&nbsp;%) rembourse en cas d’accident, hospitalisation ou convocation officielle. L’assurance totale (35&nbsp;%) vous rembourse 100&nbsp;% du montant pour tout motif justifié.
+            </p>
+          </details>
+          <details>
+            <summary>Comment contacter l’équipe EventGo&nbsp;?</summary>
+            <p>
+              Depuis l’espace client, ouvrez le fil de discussion avec le staff ou répondez simplement aux emails reçus. Nos équipes répondent sous 24&nbsp;h ouvrées et disposent de tout votre dossier.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="container section">
+        <div class="cta-panel">
+          <div>
+            <h2>Prêt à lancer votre prochain départ ?</h2>
+            <p>Réservez une démo personnalisée avec notre équipe onboarding pour configurer vos premiers évènements.</p>
+          </div>
+          <a class="button" href="/contact.html">Planifier une démo</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-grid">
+        <div>
+          <h3>EventGo</h3>
+          <p>Des départs partagés pour vivre les plus belles émotions ensemble, au départ de Bordeaux et bientôt d’autres villes.</p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p>Email : <a href="mailto:hello@eventgo.fr">hello@eventgo.fr</a></p>
+          <p>Tel : +33 5 56 00 00 00</p>
+        </div>
+        <div>
+          <h4>Légal</h4>
+          <p><a href="#">Mentions légales</a></p>
+          <p><a href="#">Politique de confidentialité</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="assets/js/site.js"></script>
+  </body>
+</html>
