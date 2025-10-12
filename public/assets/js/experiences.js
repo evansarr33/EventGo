@@ -213,7 +213,7 @@ function renderExperienceCard(event) {
     </div>
     <div style="display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center;">
       <a class="button" style="text-decoration: none;" href="/pre-inscription.html?event=${event.id}">Pré-inscrire mon groupe</a>
-      <span style="font-size: 0.85rem; color: var(--text-muted);">${totalRegistrations} pré-inscrits suivis en temps réel</span>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">${totalRegistrations} pré-inscrits gérés en temps réel</span>
     </div>
   `;
 

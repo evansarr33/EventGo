@@ -33,7 +33,6 @@
             <a data-nav-link href="/comment-ca-marche.html" class="primary-nav__link">Fonctionnement</a>
             <a data-nav-link href="/entreprises.html" class="primary-nav__link">Entreprises</a>
             <a data-nav-link href="/contact.html" class="primary-nav__link">Contact</a>
-            <a data-nav-link href="/suivi.html" class="primary-nav__link">Suivi client</a>
             <a data-nav-link href="/espace-client.html" class="primary-nav__link highlight">Espace client</a>
           </nav>
           <a class="nav-link" href="/admin">Admin EventGo</a>
@@ -51,6 +50,46 @@
           </p>
           <p class="alert info">Les départs visibles ici sont exclusivement opérés par EventGo. Les formules « En autonomie » restent suivies par notre équipe support.</p>
           <div id="client-feedback" role="alert"></div>
+        </div>
+      </section>
+
+      <section class="container section client-benefits">
+        <div class="client-benefits__header">
+          <span class="eyebrow">Ce que vous pouvez faire</span>
+          <h2>Pilotez vos voyages en toute autonomie</h2>
+          <p>
+            L’espace client regroupe l’ensemble des informations utiles pour vos déplacements EventGo : suivi des dossiers,
+            documents, messagerie et programme fidélité sont accessibles depuis la même interface.
+          </p>
+        </div>
+        <div class="client-benefits__grid">
+          <article class="client-benefit-card">
+            <h3>Suivi des pré-inscriptions</h3>
+            <p>Visualisez le statut de chaque dossier et les étapes clés avant le départ.</p>
+            <ul>
+              <li>Statut en temps réel (confirmation, paiement, clôture).</li>
+              <li>Récapitulatif des options, assurances et montants estimés.</li>
+              <li>Référence unique à partager avec vos co-organisateurs.</li>
+            </ul>
+          </article>
+          <article class="client-benefit-card">
+            <h3>Messagerie & documents</h3>
+            <p>Échangez directement avec nos responsables voyages et centralisez vos fichiers.</p>
+            <ul>
+              <li>Historique des messages synchronisé avec vos emails.</li>
+              <li>Dépôt sécurisé pour les convocations, rooming lists et autorisations.</li>
+              <li>Notifications automatiques à chaque nouvelle mise à jour.</li>
+            </ul>
+          </article>
+          <article class="client-benefit-card">
+            <h3>Programme fidélité</h3>
+            <p>Activez le cumul de points pour bénéficier d’avantages sur vos prochains voyages.</p>
+            <ul>
+              <li>Activation/désactivation en un clic.</li>
+              <li>Suivi du compteur de points partagés avec votre équipe.</li>
+              <li>Bonus exclusifs : surclassements transport ou kits supporters.</li>
+            </ul>
+          </article>
         </div>
       </section>
 
@@ -126,6 +165,18 @@
               </div>
               <div id="client-trips" class="client-trips"></div>
             </section>
+            <section class="client-card" id="client-documents">
+              <div class="client-card__header">
+                <h2>Documents & convocations</h2>
+              </div>
+              <p class="help-text">
+                Les convocations, rooming lists et documents de voyage publiés par EventGo apparaîtront ici dès qu’ils sont
+                disponibles. Vous recevez également un email automatique.
+              </p>
+              <ul class="client-documents" id="client-documents-list">
+                <li class="client-documents__item">Aucun document partagé pour l’instant.</li>
+              </ul>
+            </section>
             <section class="client-card" id="client-chat" hidden>
               <div class="client-card__header">
                 <div>
@@ -140,6 +191,47 @@
                 <button type="submit" class="button">Envoyer</button>
               </form>
             </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="container section client-faq">
+        <div class="client-faq__grid">
+          <div>
+            <span class="eyebrow">Besoin d’un coup de main ?</span>
+            <h2>Questions fréquentes</h2>
+            <p>Quelques réponses rapides avant de contacter nos équipes.</p>
+          </div>
+          <dl class="faq-list">
+            <div class="faq-item">
+              <dt>Comment activer mon programme fidélité ?</dt>
+              <dd>Depuis la colonne de gauche, basculez l’interrupteur « Activer / désactiver ». Les points s’ajoutent après chaque paiement confirmé.</dd>
+            </div>
+            <div class="faq-item">
+              <dt>Où retrouver mes liens de paiement Stripe ?</dt>
+              <dd>Ils sont envoyés par email et rappelés dans l’espace client pour chaque participant. En cas de perte, contactez-nous via la messagerie.</dd>
+            </div>
+            <div class="faq-item">
+              <dt>Puis-je modifier mon nombre de voyageurs ?</dt>
+              <dd>Oui, tant que le départ n’est pas confirmé. Ouvrez la messagerie et indiquez-nous les ajustements souhaités.</dd>
+            </div>
+            <div class="faq-item">
+              <dt>Quand les documents sont-ils disponibles ?</dt>
+              <dd>Le carnet de voyage est mis en ligne entre J-10 et J-5. Une notification vous prévient dès qu’un nouveau fichier est publié.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="container section client-support">
+        <div class="client-support-panel">
+          <div>
+            <h2>Une équipe disponible à chaque étape</h2>
+            <p>Envoyez-nous vos questions directement depuis l’espace client ou par email. Nous répondons sous 24&nbsp;h ouvrées (et plus vite la veille d’un départ).</p>
+          </div>
+          <div class="client-support-actions">
+            <a class="button ghost" href="mailto:hello@eventgo.fr">hello@eventgo.fr</a>
+            <a class="button" href="/contact.html">Contacter le support</a>
           </div>
         </div>
       </section>

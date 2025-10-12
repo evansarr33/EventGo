@@ -53,6 +53,75 @@ function formatCurrency(value) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value || 0));
 }
 
+function formatDateTime(value) {
+  if (!value) return 'Date à confirmer';
+  const iso = typeof value === 'string' && value.includes('T') ? value : `${value}T00:00`;
+  return new Date(iso).toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+const STATUS_GUIDES = {
+  pending: {
+    title: 'En cours de confirmation',
+    description:
+      'Invitez vos accompagnants à se pré-inscrire depuis le catalogue. Nous vous prévenons par email dès que le seuil est franchi.'
+  },
+  invited_to_pay: {
+    title: 'Paiement à finaliser',
+    description:
+      'Un lien Stripe individuel a été envoyé à chaque participant. Réglez avant la date limite communiquée par email pour garantir vos places.'
+  },
+  paid: {
+    title: 'Voyage confirmé',
+    description:
+      'Merci ! Votre paiement est validé. Notre équipe met en ligne le carnet de voyage et les convocations quelques jours avant le départ.'
+  },
+  cancelled: {
+    title: 'Dossier annulé',
+    description:
+      'Votre pré-inscription est clôturée. Contactez-nous si vous souhaitez réouvrir ce dossier ou être positionné sur une autre date.'
+  }
+};
+
+function getStatusGuide(trip) {
+  return STATUS_GUIDES[trip.status] || {
+    title: 'Informations en cours de mise à jour',
+    description: "Notre équipe finalise les derniers détails. Vous recevrez un email dès qu'une action est requise."
+  };
+}
+
+function parseSelectedAddons(rawAddons) {
+  if (!rawAddons) return [];
+  if (Array.isArray(rawAddons)) return rawAddons.filter(Boolean);
+  try {
+    const parsed = JSON.parse(rawAddons);
+    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+  } catch (error) {
+    console.warn('Impossible de parser les options complémentaires', error);
+    return [];
+  }
+}
+
+function describeAddons(rawAddons) {
+  const addons = parseSelectedAddons(rawAddons);
+  if (addons.length === 0) return 'Aucune option complémentaire sélectionnée';
+  if (addons.length === 1) return '1 option complémentaire ajoutée';
+  return `${addons.length} options complémentaires ajoutées`;
+}
+
+function formatInsuranceLabel(trip) {
+  if (!trip.insurance_option) return 'Assurance à confirmer';
+  if (trip.insurance_option === 'none') return 'Sans assurance';
+  const label = trip.insurance_option === 'full' ? 'Formule totale' : 'Formule partielle';
+  const amount = trip.insurance_amount ? ` (${formatCurrency(trip.insurance_amount)})` : '';
+  return `${label}${amount}`;
+}
+
 function showFeedback(message, type = 'info') {
   const feedback = document.querySelector('#client-feedback');
   if (!feedback) return;
@@ -220,6 +289,17 @@ function renderTrips() {
     const supervision = supervisionLabel(event.supervision_mode);
     const startDate = event.start_date || event.date || null;
     const endDate = event.end_date || startDate;
+    const statusInfo = getStatusGuide(trip);
+    const thread = state.threadsByRegistration[trip.id];
+    const loyaltyPoints = typeof state.profile?.loyalty_points === 'number' ? state.profile.loyalty_points : null;
+    const loyaltyStatus = trip.loyalty_opt_in
+      ? `Actif${loyaltyPoints !== null ? ` · ${loyaltyPoints} point(s)` : ''}`
+      : 'Non activé';
+    const insurance = formatInsuranceLabel(trip);
+    const addonsText = describeAddons(trip.selected_addons);
+    const subtotal = trip.base_subtotal ? formatCurrency(trip.base_subtotal) : 'À confirmer';
+    const createdOn = trip.created_at ? formatDate(trip.created_at) : 'Date à confirmer';
+    const lastExchange = thread?.created_at ? formatDateTime(thread.created_at) : null;
 
     card.innerHTML = `
       <header>
@@ -238,17 +318,81 @@ function renderTrips() {
       <div class="client-trip-meta">
         <span>${planLabel(trip.plan)}</span>
         <span>${trip.qty} voyageur(s)</span>
-        <span>Assurance ${trip.insurance_option === 'full' ? 'totale 35%' : 'partielle 25%'}</span>
-        <span>Total estimé ${formatCurrency(trip.estimated_total)}</span>
+        <span>Pré-inscrit le ${createdOn}</span>
+      </div>
+      <div class="client-trip-details">
+        <dl>
+          <div>
+            <dt>Référence</dt>
+            <dd><code>${trip.id}</code></dd>
+          </div>
+          <div>
+            <dt>Programme fidélité</dt>
+            <dd>${loyaltyStatus}</dd>
+          </div>
+          <div>
+            <dt>Options & add-ons</dt>
+            <dd>${addonsText}</dd>
+          </div>
+          <div>
+            <dt>Assurance</dt>
+            <dd>${insurance}</dd>
+          </div>
+          <div>
+            <dt>Sous-total</dt>
+            <dd>${subtotal}</dd>
+          </div>
+          <div>
+            <dt>Total estimé</dt>
+            <dd>${formatCurrency(trip.estimated_total)}</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="client-trip-next">
+        <strong>${statusInfo.title}</strong>
+        <p>${statusInfo.description}</p>
+        <p class="client-trip-note">${
+          lastExchange
+            ? `Dernier échange support le ${lastExchange}.`
+            : 'Besoin d’aide ? Utilisez la messagerie intégrée pour échanger des documents ou poser vos questions.'
+        }</p>
       </div>
       <div class="client-trip-actions">
-        <a class="button ghost" href="/suivi.html?reference=${trip.id}&email=${encodeURIComponent(state.session?.user?.email || '')}">Voir le suivi</a>
+        <button class="button ghost" data-action="copy-ref" data-reference="${trip.id}">Copier la référence</button>
         <button class="button" data-action="open-chat" data-registration="${trip.id}">Contacter EventGo</button>
       </div>
     `;
 
     container.appendChild(card);
   });
+}
+
+async function copyReference(reference, trigger) {
+  if (!reference) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(reference);
+    } else {
+      const textArea = document.createElement('textarea');
+      textArea.value = reference;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+    }
+    showFeedback('Référence dossier copiée dans le presse-papiers.', 'success');
+    if (trigger) {
+      trigger.disabled = true;
+      trigger.textContent = 'Référence copiée';
+      setTimeout(() => {
+        trigger.disabled = false;
+        trigger.textContent = 'Copier la référence';
+      }, 2500);
+    }
+  } catch (error) {
+    console.warn('Clipboard copy failed', error);
+    showFeedback('Impossible de copier automatiquement la référence. Sélectionnez-la manuellement.', 'warning');
+  }
 }
 
 async function signOut() {
@@ -478,10 +622,17 @@ async function bootstrap() {
   chatClose?.addEventListener('click', closeChat);
 
   document.body.addEventListener('click', (event) => {
-    const target = event.target;
-    if (target.matches('button[data-action="open-chat"]')) {
-      const registration = target.getAttribute('data-registration');
+    const openChatTrigger = event.target.closest('button[data-action="open-chat"]');
+    if (openChatTrigger) {
+      const registration = openChatTrigger.getAttribute('data-registration');
       openChat(registration);
+      return;
+    }
+
+    const copyTrigger = event.target.closest('button[data-action="copy-ref"]');
+    if (copyTrigger) {
+      const reference = copyTrigger.getAttribute('data-reference');
+      copyReference(reference, copyTrigger);
     }
   });
 }
