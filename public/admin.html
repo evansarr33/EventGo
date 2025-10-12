@@ -98,6 +98,49 @@
                 <tbody id="dashboard-events"></tbody>
               </table>
             </div>
+            <div class="admin-card" id="financial-forecast">
+              <div class="admin-card__header">
+                <h2>Prévision financière</h2>
+                <p>Projection sur 12 mois glissants des revenus attendus et sécurisés.</p>
+              </div>
+              <div class="forecast-metrics">
+                <article class="metric-card">
+                  <span class="metric-label">Pipeline 12 mois</span>
+                  <strong id="forecast-pipeline">0&nbsp;€</strong>
+                  <span class="metric-caption" id="forecast-breakdown">Invitations et pré-inscriptions en cours.</span>
+                </article>
+                <article class="metric-card">
+                  <span class="metric-label">Revenus sécurisés</span>
+                  <strong id="forecast-secured">0&nbsp;€</strong>
+                  <span class="metric-caption">Paiements confirmés (status paid).</span>
+                </article>
+                <article class="metric-card">
+                  <span class="metric-label">Manque vs seuils</span>
+                  <strong id="forecast-gap">0&nbsp;€</strong>
+                  <span class="metric-caption" id="forecast-coverage">Couverture globale : 0%</span>
+                </article>
+              </div>
+              <div class="forecast-timeline">
+                <h3 class="forecast-subtitle">Projection mensuelle</h3>
+                <div id="forecast-monthly" class="forecast-monthly"></div>
+              </div>
+              <div class="table-wrapper">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Évènement</th>
+                      <th>Période</th>
+                      <th>Pipeline</th>
+                      <th>Sécurisé</th>
+                      <th>Seuil</th>
+                      <th>Écart</th>
+                      <th>Couverture</th>
+                    </tr>
+                  </thead>
+                  <tbody id="forecast-table-body"></tbody>
+                </table>
+              </div>
+            </div>
           </section>
 
           <section data-tab-panel="events" hidden>
