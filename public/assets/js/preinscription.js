@@ -269,7 +269,7 @@ function updateHero(event) {
     if (min > 0) {
       progressLabel.textContent = `${progress}% du seuil minimum (${total}/${min} places)`;
     } else {
-      progressLabel.textContent = `${total} pré-inscrit(s) suivis`;
+      progressLabel.textContent = `${total} pré-inscrit(s) gérés`;
     }
   }
   const quotaLabel = document.querySelector('#event-quota');

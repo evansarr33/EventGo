@@ -13,7 +13,6 @@ EventGo/
 │   ├── comment-ca-marche.html # Parcours détaillé & FAQ
 │   ├── entreprises.html    # Offre B2B / CE / agences
 │   ├── contact.html        # Formulaire de mise en relation + programme partenaires
-│   ├── suivi.html          # Suivi client (statut des pré-inscriptions)
 │   ├── espace-client.html  # Portail client (auth, voyages, fidélité, messagerie)
 │   └── pre-inscription.html # Page complète de pré-inscription (formule, transports, add-ons, assurance)
 │   └── assets/
@@ -24,7 +23,6 @@ EventGo/
 │           ├── main.js           # Logique catalogue : filtres, cards, stats, redirection vers la page de pré-inscription
 │           ├── admin.js          # Back-office : Auth Supabase, modules annonces/clients/support, exports
 │           ├── experiences.js    # Catalogue secondaire filtré + statistiques globales
-│           ├── tracking.js       # Page de suivi client (lookup Supabase + timeline)
 │           ├── contact.js        # Traitement du formulaire de contact côté navigateur
 │           ├── client.js         # Portail client : inscription, voyages, fidélité, messagerie
 │           ├── preinscription.js  # Page pré-inscription : authentification, options, calculs prix/assurance, insertion Supabase
@@ -41,19 +39,18 @@ Toujours aucune dépendance NPM : tout est piloté côté navigateur avec des mo
 
 ### Côté client
 
-- Navigation unifiée (menu desktop + burger mobile) reliant toutes les rubriques clés : catalogue, expériences, fonctionnement, offres entreprises, contact, suivi client et nouveau portail membre.
-- Page d’accueil premium (hero gradient, statistiques live, témoignages, CTA suivi) avec filtres instantanés connectés à Supabase, badge « organisé par EventGo » et mention du mode (`En autonomie` ou `Accompagné`).
+- Navigation unifiée (menu desktop + burger mobile) reliant toutes les rubriques clés : catalogue, expériences, fonctionnement, offres entreprises, contact et portail membre.
+- Page d’accueil premium (hero gradient, statistiques live, témoignages, CTA espace client) avec filtres instantanés connectés à Supabase, badge « organisé par EventGo » et mention du mode (`En autonomie` ou `Accompagné`).
 - Cartes évènementielles multi-jours : affichage des dates « Du… au… », progression vers le seuil, places restantes, timeline programme (itinéraires Supabase) et indicateur de supervision.
 - Page de pré-inscription dédiée (double colonne) regroupant plans, transports, ramassages, nuitées et add-ons, avec récapitulatif dynamique intégrant l’assurance annulation partielle (25%) ou totale (35%) et l’activation du programme de fidélité.
 - Garde-fou Auth Supabase : connexion / création de compte obligatoire avant toute pré-inscription, email pré-rempli depuis le profil client.
 - Contrôle hCaptcha obligatoire avant soumission (token stocké pour vérification serveur) et rappel que seul EventGo publie des départs officiels.
 - Écriture directe dans `pre_registrations` (statut `pending`) incluant `user_id`, assurance choisie, montant de l’assurance et option fidélité, puis rafraîchissement des jauges pour refléter la progression en temps réel.
-- Portail `espace-client.html` : authentification email/mot de passe, consultation des voyages en cours et passés, activation/désactivation du programme de fidélité, messagerie temps réel (threads + messages Supabase) avec l’équipe EventGo, suivi des points.
 - Page « Expériences » dédiée : filtres catégorie/durée/mot-clé, statistiques globales (nuitées, transports, supervision) et redirection profonde vers le catalogue principal.
 - Page « Comment ça marche » : timeline, automatisations et FAQ insistant sur la production EventGo (aucun dépôt d’annonce externe).
 - Page « Entreprises » : argumentaire B2B avec modules avancés et CTA programme partenaire.
-- Page « Contact » : formulaire de mise en relation (feedback instantané) et informations de support/partenaires.
-- Page « Suivi client » : lookup sécurisé (référence + email), timeline d’avancement, détails de commande (assurance incluse), prochaines étapes et conseils selon le statut Supabase.
+- Page « Contact » : formulaire de mise en relation (feedback instantané), cartes d’assistance et espace partenaires repensés.
+- Portail `espace-client.html` enrichi : authentification email/mot de passe, consultation des voyages, programme fidélité, messagerie temps réel, récapitulatif des documents attendus, FAQ et ressources support.
 
 ### Côté admin
 

@@ -4,15 +4,14 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 
 ## 1. Contenu du livrable
 
-- `public/index.html` : catalogue public (habillage premium, filtres, timeline multi-jours, indicateur « En autonomie / Accompagné », CTA vers la page de pré-inscription, hCaptcha sur page dédiée, CTA suivi).
+- `public/index.html` : catalogue public (habillage premium, filtres, timeline multi-jours, indicateur « En autonomie / Accompagné », CTA vers la page de pré-inscription, hCaptcha sur page dédiée, CTA espace client).
 - `public/pre-inscription.html` + `assets/js/preinscription.js` : page de pré-inscription complète (auth obligatoire, options, assurances, résumé, insertion Supabase).
 - `public/admin.html` : back-office connecté (auth Supabase, shell multi-modules : accueil KPI, annonces, clients & fidélité, support & pré-inscriptions, paramètres).
 - `public/experiences.html` + `assets/js/experiences.js` : vitrine des départs (filtres catégorie/durée, stats globales, redirection profonde vers le catalogue principal).
 - `public/comment-ca-marche.html` : parcours détaillé, automatisations et FAQ.
 - `public/entreprises.html` : proposition de valeur B2B (modules avancés, programme partenaires).
-- `public/contact.html` + `assets/js/contact.js` : formulaire de mise en relation (feedback instantané) et coordonnées support.
-- `public/suivi.html` + `assets/js/tracking.js` : suivi client autonome (référence + email, timeline, recap options/paiement).
-- `public/espace-client.html` + `assets/js/client.js` : portail client (auth obligatoire, activation fidélité, messagerie, voyages en cours).
+- `public/contact.html` + `assets/js/contact.js` : formulaire de mise en relation (feedback instantané), cartes d’assistance et programme partenaires.
+- `public/espace-client.html` + `assets/js/client.js` : portail client (auth obligatoire, activation fidélité, messagerie, dossiers détaillés, FAQ et ressources support).
 - `public/assets/css/styles.css` : design system commun client/admin.
 - `public/assets/js/supabaseClient.js` : initialisation du client Supabase (`createClient` via `esm.sh`).
 - `public/assets/js/settings.js` : paramètres statiques (deadline paiement, contact, clé Stripe publique, mentions assurance).
@@ -36,8 +35,7 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 - Les collections `event_transports`, `pickup_points`, `event_addons` sont régénérées à chaque sauvegarde. Les nuitées sont stockées sous la forme d’add-ons `night-AAAA-MM-JJ`.
 - L’action « Seuil atteint » passe l’évènement en `confirmed`, met toutes les pré-inscriptions `pending` en `invited_to_pay` et prépare la future génération des liens Stripe (non branchée).
 - Les exports CSV (annonces, clients, pré-inscriptions) sont générés côté navigateur à partir des données Supabase.
-- La page « Suivi client » interroge Supabase (référence + email) pour afficher timeline, statuts, options et assurance ; la communication de la référence reste manuelle en attendant l’email automatique.
-- L’espace client charge le profil (`client_profiles`), l’état fidélité, les pré-inscriptions de l’utilisateur, les threads de support et permet d’envoyer des messages (`support_messages`).
+- L’espace client charge le profil (`client_profiles`), l’état fidélité, les pré-inscriptions de l’utilisateur, les threads de support et permet d’envoyer des messages (`support_messages`). Il expose désormais un résumé des documents, un bouton de copie de référence et une FAQ intégrée.
 
 ## 4. Connecteurs externes (non inclus)
 
