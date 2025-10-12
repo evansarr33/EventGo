@@ -131,7 +131,7 @@ create table if not exists public.pre_registrations (
   base_subtotal numeric(10,2) not null default 0,
   insurance_amount numeric(10,2) not null default 0,
   estimated_total numeric(10,2) not null default 0,
-  status text check (status in ('pending','invited_to_pay','paid','cancelled')) not null default 'pending',
+  status text check (status in ('pending','approved','awaiting_payment','invited_to_pay','paid','needs_documents','cancelled')) not null default 'pending',
   payment_intent_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
