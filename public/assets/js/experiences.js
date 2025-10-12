@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase, getEventQueryParts } from './supabaseClient.js';
+import { supabase, getEventQueryParts, handleEventQueryError } from './supabaseClient.js';
 
 const catalog = document.querySelector('#experiences-catalog');
 const statCount = document.querySelector('#experiences-count');
@@ -276,7 +276,7 @@ function setupFilters() {
   });
 }
 
-async function fetchEvents() {
+async function fetchEvents(attempt = 0) {
   loading = true;
   errorMessage = '';
   renderCatalog();
@@ -290,6 +290,9 @@ async function fetchEvents() {
 
   if (error) {
     console.error(error);
+    if (attempt < 3 && handleEventQueryError(error)) {
+      return fetchEvents(attempt + 1);
+    }
     errorMessage = "Impossible de récupérer les expériences.";
     loading = false;
     renderCatalog();

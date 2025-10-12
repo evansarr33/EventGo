@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase, getEventQueryParts } from './supabaseClient.js';
+import { supabase, getEventQueryParts, handleEventQueryError } from './supabaseClient.js';
 
 const state = {
   events: [],
@@ -218,7 +218,7 @@ function computeHeroStats(events) {
   document.querySelector('#stat-travellers').textContent = String(totalPending);
 }
 
-async function fetchEvents() {
+async function fetchEvents(attempt = 0) {
   state.loading = true;
   state.error = null;
   renderEvents();
@@ -232,6 +232,9 @@ async function fetchEvents() {
 
   if (error) {
     console.error(error);
+    if (attempt < 3 && handleEventQueryError(error)) {
+      return fetchEvents(attempt + 1);
+    }
     state.loading = false;
     state.error = "Impossible de récupérer les évènements sur Supabase.";
     renderEvents();

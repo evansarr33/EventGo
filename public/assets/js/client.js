@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase, getEventQueryParts } from './supabaseClient.js';
+import { supabase, getEventQueryParts, handleEventQueryError } from './supabaseClient.js';
 
 const state = {
   session: null,
@@ -122,7 +122,7 @@ async function ensureProfile(session, overrides = {}) {
   return profile;
 }
 
-async function loadTrips() {
+async function loadTrips(attempt = 0) {
   if (!state.session?.user) return;
   state.loadingTrips = true;
   renderTrips();
@@ -142,6 +142,9 @@ async function loadTrips() {
 
   if (error) {
     console.error(error);
+    if (attempt < 3 && handleEventQueryError(error)) {
+      return loadTrips(attempt + 1);
+    }
     showFeedback("Impossible de charger vos pré-inscriptions pour le moment.", 'danger');
     state.loadingTrips = false;
     return;

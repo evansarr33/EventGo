@@ -18,11 +18,21 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 let eventSchemaPromise = null;
+const missingColumns = new Set();
+const missingRelations = new Set();
+
+const OPTIONAL_COLUMNS = ['end_date', 'supervision_mode', 'organizer_label'];
+const OPTIONAL_RELATIONS = {
+  event_itinerary_days: 'event_itinerary_days(id,day_index,title,summary,date)',
+  event_transports: 'event_transports(id,key,label,price)',
+  pickup_points: 'pickup_points(id,key,label)',
+  event_addons: 'event_addons(id,key,label,price)'
+};
 
 function isMissingColumnError(error, column) {
   if (!error) return false;
   if (error.code && error.code === '42703') return true;
-  const message = String(error.message || '').toLowerCase();
+  const message = String(error.message || error.error || '').toLowerCase();
   return message.includes('column') && message.includes(column.toLowerCase());
 }
 
@@ -30,11 +40,13 @@ async function detectEventSchema() {
   try {
     const { error } = await supabase.from('events').select('start_date').limit(1);
     if (error && isMissingColumnError(error, 'start_date')) {
+      missingColumns.add('start_date');
       return { useLegacyDate: true, dateColumn: 'date', supportsEndDate: false };
     }
     return { useLegacyDate: false, dateColumn: 'start_date', supportsEndDate: true };
   } catch (error) {
     if (isMissingColumnError(error, 'start_date')) {
+      missingColumns.add('start_date');
       return { useLegacyDate: true, dateColumn: 'date', supportsEndDate: false };
     }
     return { useLegacyDate: false, dateColumn: 'start_date', supportsEndDate: true };
@@ -48,18 +60,80 @@ export async function getEventSchema() {
   return eventSchemaPromise;
 }
 
-const EVENT_RELATION_SELECT =
-  ',event_itinerary_days(id,day_index,title,summary,date),event_transports(id,key,label,price),pickup_points(id,key,label),event_addons(id,key,label,price)';
+function buildColumnList(schema, includeRelations) {
+  const columns = [
+    'id',
+    'title',
+    'city',
+    schema.useLegacyDate ? 'date' : 'start_date',
+    'category',
+    'image_url',
+    'description',
+    'min_to_confirm',
+    'max_seats',
+    'base_price',
+    'status'
+  ];
+
+  if (!schema.useLegacyDate && !missingColumns.has('end_date')) {
+    columns.splice(4, 0, 'end_date');
+  }
+
+  if (!missingColumns.has('supervision_mode')) {
+    columns.push('supervision_mode');
+  }
+
+  if (!missingColumns.has('organizer_label')) {
+    columns.push('organizer_label');
+  }
+
+  if (!includeRelations) {
+    return columns.join(',');
+  }
+
+  const relations = Object.entries(OPTIONAL_RELATIONS)
+    .filter(([key]) => !missingRelations.has(key))
+    .map(([, clause]) => clause);
+
+  return [...columns, ...relations].join(',');
+}
 
 export async function getEventQueryParts(options = {}) {
   const { includeRelations = true } = options;
   const schema = await getEventSchema();
-  const baseColumns = schema.useLegacyDate
-    ? 'id,title,city,date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label'
-    : 'id,title,city,start_date,end_date,category,image_url,description,min_to_confirm,max_seats,base_price,status,supervision_mode,organizer_label';
-  const select = includeRelations ? `${baseColumns}${EVENT_RELATION_SELECT}` : baseColumns;
+  const select = buildColumnList(schema, includeRelations);
   const orderColumn = schema.useLegacyDate ? 'date' : 'start_date';
-  return { select, orderColumn, schema };
+  const supportsEndDate = !schema.useLegacyDate && !missingColumns.has('end_date');
+  return { select, orderColumn, schema: { ...schema, supportsEndDate } };
+}
+
+export function handleEventQueryError(error) {
+  if (!error) return false;
+
+  let adjusted = false;
+  const message = String(error.message || error.error || '').toLowerCase();
+
+  if (isMissingColumnError(error, 'start_date') && !missingColumns.has('start_date')) {
+    missingColumns.add('start_date');
+    eventSchemaPromise = Promise.resolve({ useLegacyDate: true, dateColumn: 'date', supportsEndDate: false });
+    adjusted = true;
+  }
+
+  OPTIONAL_COLUMNS.forEach((column) => {
+    if (!missingColumns.has(column) && isMissingColumnError(error, column)) {
+      missingColumns.add(column);
+      adjusted = true;
+    }
+  });
+
+  Object.keys(OPTIONAL_RELATIONS).forEach((relation) => {
+    if (!missingRelations.has(relation) && message.includes(relation.toLowerCase())) {
+      missingRelations.add(relation);
+      adjusted = true;
+    }
+  });
+
+  return adjusted;
 }
 
 export async function requireAdminSession() {

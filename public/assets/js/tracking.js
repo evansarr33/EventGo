@@ -1,5 +1,5 @@
 import './site.js';
-import { supabase, getEventQueryParts } from './supabaseClient.js';
+import { supabase, getEventQueryParts, handleEventQueryError } from './supabaseClient.js';
 
 const form = document.querySelector('#tracking-form');
 const feedback = document.querySelector('#tracking-feedback');
@@ -214,7 +214,7 @@ function renderTracking(data) {
   resultSection.scrollIntoView({ behavior: 'smooth' });
 }
 
-async function lookup(reference, email) {
+async function lookup(reference, email, attempt = 0) {
   if (feedback) {
     feedback.className = '';
     feedback.textContent = '';
@@ -242,6 +242,13 @@ async function lookup(reference, email) {
   }
 
   const { data, error } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle();
+
+  if (error) {
+    console.error(error);
+    if (attempt < 3 && handleEventQueryError(error)) {
+      return lookup(reference, email, attempt + 1);
+    }
+  }
 
   if (error || !data) {
     if (feedback) {

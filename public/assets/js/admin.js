@@ -1,4 +1,4 @@
-import { supabase, getEventQueryParts, getEventSchema } from './supabaseClient.js';
+import { supabase, getEventQueryParts, getEventSchema, handleEventQueryError } from './supabaseClient.js';
 import { defaultSettings } from './settings.js';
 
 const TAB_TITLES = {
@@ -800,7 +800,7 @@ async function handleEventFormSubmit(event) {
   }
 }
 
-async function loadData() {
+async function loadData(attempt = 0) {
   const { select, orderColumn, schema } = await getEventQueryParts();
   let query = supabase.from('events').select(select);
   if (orderColumn) {
@@ -810,6 +810,9 @@ async function loadData() {
 
   if (eventsError) {
     console.error(eventsError);
+    if (attempt < 3 && handleEventQueryError(eventsError)) {
+      return loadData(attempt + 1);
+    }
     return;
   }
 
