@@ -1,7 +1,8 @@
-import { events } from './data.js';
+import { events as fallbackEvents } from './data.js';
+import { supabase, getEventQueryParts, handleEventQueryError } from './supabaseClient.js';
 
 const state = {
-  events: [...events],
+  events: [],
   filters: {
     search: '',
     category: 'all',
@@ -9,14 +10,18 @@ const state = {
     date: ''
   },
   selectedEvent: null,
-  selectedTab: 'plan'
+  selectedTab: 'plan',
+  loading: true,
+  error: null,
+  usingSupabase: false,
+  schema: null
 };
 
-const registrationsKey = 'eventgo.preRegistrations.v1';
+const LOCAL_STORAGE_KEY = 'eventgo.preRegistrations.v1';
 
-function loadRegistrations() {
+function loadLocalRegistrations() {
   try {
-    const value = window.localStorage.getItem(registrationsKey);
+    const value = window.localStorage.getItem(LOCAL_STORAGE_KEY);
     return value ? JSON.parse(value) : [];
   } catch (error) {
     console.warn('Local storage unavailable', error);
@@ -24,49 +29,55 @@ function loadRegistrations() {
   }
 }
 
-function getEventStats(event) {
-  const baseline = event.stats
-    ? {
-        pending: event.stats.pending || 0,
-        invited_to_pay: event.stats.invited || 0,
-        paid: event.stats.paid || 0,
-        cancelled: event.stats.cancelled || 0
-      }
-    : { pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0 };
-
-  const registrations = loadRegistrations().filter((item) => item.eventId === event.id);
-  const aggregated = registrations.reduce(
-    (acc, registration) => {
-      const status = registration.status || 'pending';
-      acc[status] = (acc[status] || 0) + registration.qty;
-      acc.total += registration.qty;
-      return acc;
-    },
-    { total: 0, pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0 }
-  );
-
-  return {
-    pending: baseline.pending + aggregated.pending,
-    invited_to_pay: baseline.invited_to_pay + aggregated.invited_to_pay,
-    paid: baseline.paid + aggregated.paid,
-    cancelled: baseline.cancelled + aggregated.cancelled,
-    total:
-      baseline.pending +
-      baseline.invited_to_pay +
-      baseline.paid +
-      baseline.cancelled +
-      aggregated.total
-  };
+function saveRegistrationLocally(record) {
+  const existing = loadLocalRegistrations();
+  existing.push(record);
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(existing));
+  } catch (error) {
+    console.warn('Unable to persist registration locally', error);
+  }
 }
 
-function saveRegistration(record) {
-  const existing = loadRegistrations();
-  existing.push(record);
-  window.localStorage.setItem(registrationsKey, JSON.stringify(existing));
+function getEventStats(event) {
+  const stats = {
+    pending: 0,
+    invited_to_pay: 0,
+    paid: 0,
+    cancelled: 0,
+    total: 0
+  };
+
+  if (event.stats) {
+    stats.pending = Number(event.stats.pending || event.stats.pending_count || 0);
+    stats.invited_to_pay = Number(
+      event.stats.invited_to_pay || event.stats.invited || event.stats.invited_count || 0
+    );
+    stats.paid = Number(event.stats.paid || event.stats.paid_count || 0);
+    stats.cancelled = Number(event.stats.cancelled || event.stats.cancelled_count || 0);
+  }
+
+  if (!state.usingSupabase) {
+    const registrations = loadLocalRegistrations().filter((item) => item.eventId === event.id);
+    registrations.forEach((registration) => {
+      const status = registration.status || 'pending';
+      const qty = Number(registration.qty || 0);
+      if (!Number.isFinite(qty) || qty <= 0) return;
+      stats[status] = (stats[status] || 0) + qty;
+    });
+  }
+
+  stats.total = stats.pending + stats.invited_to_pay + stats.paid + stats.cancelled;
+  return stats;
 }
 
 function formatDate(date) {
-  return new Date(date + 'T00:00').toLocaleDateString('fr-FR', {
+  if (!date) {
+    return 'Dates à confirmer';
+  }
+
+  const iso = typeof date === 'string' ? (date.includes('T') ? date : `${date}T00:00`) : date.toISOString();
+  return new Date(iso).toLocaleDateString('fr-FR', {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
@@ -79,6 +90,151 @@ function formatCurrency(value) {
     style: 'currency',
     currency: 'EUR'
   }).format(value);
+}
+
+function parseDateValue(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  const iso = typeof value === 'string' ? (value.includes('T') ? value : `${value}T00:00`) : value;
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function normalizeSupabaseEvent(raw, schema) {
+  const transports = Array.isArray(raw.event_transports)
+    ? raw.event_transports.map((item) => ({
+        id: item.id,
+        key: item.key || item.id,
+        label: item.label,
+        price: Number(item.price || 0)
+      }))
+    : [];
+
+  const pickupPoints = Array.isArray(raw.pickup_points)
+    ? raw.pickup_points.map((item) => ({
+        id: item.id,
+        key: item.key || item.id,
+        label: item.label
+      }))
+    : [];
+
+  const addons = Array.isArray(raw.event_addons)
+    ? raw.event_addons.map((item) => ({
+        id: item.id,
+        key: item.key || item.id || item.label,
+        label: item.label,
+        price: Number(item.price || 0)
+      }))
+    : [];
+
+  const dateColumn = schema?.useLegacyDate ? 'date' : 'start_date';
+  const startDate = raw[dateColumn] || raw.start_date || raw.date || null;
+
+  return {
+    id: raw.id,
+    title: raw.title,
+    city: raw.city || '',
+    date: startDate,
+    category: raw.category || 'Autre',
+    image: raw.image_url || raw.image || '',
+    minToConfirm: Number(raw.min_to_confirm ?? raw.minToConfirm ?? 0),
+    maxSeats: Number(raw.max_seats ?? raw.maxSeats ?? 0),
+    basePrice: Number(raw.base_price ?? raw.basePrice ?? 0),
+    description: raw.description || '',
+    pickupPoints,
+    transports,
+    addons,
+    stats: raw.stats || null,
+    status: raw.status || 'draft'
+  };
+}
+
+async function fetchEventsFromSupabase(attempt = 0) {
+  const { select, orderColumn, schema } = await getEventQueryParts({ includeRelations: true });
+  let query = supabase.from('events').select(select).in('status', ['published', 'confirmed']);
+  if (orderColumn) {
+    query = query.order(orderColumn, { ascending: true });
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    console.error('Supabase events error', error);
+    if (attempt < 3 && handleEventQueryError(error)) {
+      return fetchEventsFromSupabase(attempt + 1);
+    }
+    throw error;
+  }
+
+  const normalized = Array.isArray(data) ? data.map((row) => normalizeSupabaseEvent(row, schema)) : [];
+  const eventIds = normalized.map((event) => event.id).filter(Boolean);
+
+  if (eventIds.length > 0) {
+    const { data: statsData, error: statsError } = await supabase
+      .from('pre_registrations')
+      .select('event_id,status,qty')
+      .in('event_id', eventIds);
+
+    if (!statsError && Array.isArray(statsData)) {
+      const statsByEvent = statsData.reduce((acc, row) => {
+        const id = row.event_id;
+        if (!acc[id]) {
+          acc[id] = { pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0, total: 0 };
+        }
+        const qty = Number(row.qty || 0);
+        const status = row.status || 'pending';
+        acc[id][status] = (acc[id][status] || 0) + qty;
+        acc[id].total += qty;
+        return acc;
+      }, {});
+
+      normalized.forEach((event) => {
+        if (statsByEvent[event.id]) {
+          event.stats = statsByEvent[event.id];
+        }
+      });
+    }
+  }
+
+  normalized.sort((a, b) => {
+    const aDate = parseDateValue(a.date);
+    const bDate = parseDateValue(b.date);
+    if (!aDate && !bDate) return 0;
+    if (!aDate) return 1;
+    if (!bDate) return -1;
+    return aDate.getTime() - bDate.getTime();
+  });
+
+  state.schema = schema;
+  return normalized;
+}
+
+async function refreshSupabaseStats(eventId) {
+  if (!state.usingSupabase || !eventId) return;
+
+  const { data, error } = await supabase
+    .from('pre_registrations')
+    .select('status,qty')
+    .eq('event_id', eventId);
+
+  if (error) {
+    console.error('Supabase stats error', error);
+    return;
+  }
+
+  const stats = { pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0, total: 0 };
+  data.forEach((row) => {
+    const qty = Number(row.qty || 0);
+    const status = row.status || 'pending';
+    stats[status] = (stats[status] || 0) + qty;
+    stats.total += qty;
+  });
+
+  const event = state.events.find((item) => item.id === eventId);
+  if (event) {
+    event.stats = stats;
+    renderEvents();
+  }
 }
 
 function calculatePricing(event, plan, transportKey, addonsKeys, qty) {
@@ -102,13 +258,33 @@ function calculatePricing(event, plan, transportKey, addonsKeys, qty) {
 
 function renderEvents() {
   const grid = document.querySelector('#events-grid');
+  if (!grid) return;
+
   grid.innerHTML = '';
 
-  const filtered = state.events.filter((event) => {
+  if (state.loading) {
+    const loading = document.createElement('div');
+    loading.className = 'alert warning';
+    loading.textContent = 'Chargement des évènements…';
+    grid.appendChild(loading);
+    return;
+  }
+
+  if (state.error) {
+    const warning = document.createElement('div');
+    warning.className = 'alert warning';
+    warning.textContent = state.error;
+    grid.appendChild(warning);
+  }
+
+  const source = state.events.length > 0 ? state.events : fallbackEvents;
+
+  const filtered = source.filter((event) => {
+    const searchTerm = state.filters.search.trim().toLowerCase();
     const searchMatch =
-      state.filters.search.trim().length === 0 ||
-      event.title.toLowerCase().includes(state.filters.search.toLowerCase()) ||
-      event.city.toLowerCase().includes(state.filters.search.toLowerCase());
+      searchTerm.length === 0 ||
+      event.title.toLowerCase().includes(searchTerm) ||
+      event.city.toLowerCase().includes(searchTerm);
 
     const categoryMatch = state.filters.category === 'all' || event.category === state.filters.category;
 
@@ -116,9 +292,9 @@ function renderEvents() {
       state.filters.transport === 'all' ||
       event.transports.some((transport) => transport.key === state.filters.transport);
 
-    const dateMatch =
-      !state.filters.date ||
-      new Date(event.date) >= new Date(state.filters.date);
+    const fromDate = state.filters.date ? parseDateValue(state.filters.date) : null;
+    const eventDate = parseDateValue(event.date);
+    const dateMatch = !fromDate || !eventDate || eventDate >= fromDate;
 
     return searchMatch && categoryMatch && transportMatch && dateMatch;
   });
@@ -134,13 +310,17 @@ function renderEvents() {
   filtered.forEach((event) => {
     const stats = getEventStats(event);
     const totalRegistrations = stats.total;
-    const remaining = Math.max(event.maxSeats - totalRegistrations, 0);
-    const progress = Math.min(100, (totalRegistrations / event.minToConfirm) * 100);
+    const numericMax = Number(event.maxSeats);
+    const hasMaxSeats = Number.isFinite(numericMax) && numericMax > 0;
+    const remaining = hasMaxSeats ? Math.max(numericMax - totalRegistrations, 0) : null;
+    const minToConfirm = Number(event.minToConfirm || 0) || 1;
+    const progress = Math.min(100, Math.round((totalRegistrations / minToConfirm) * 100));
+    const image = event.image || 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1200&q=80';
 
     const card = document.createElement('article');
     card.className = 'event-card';
     card.innerHTML = `
-      <img src="${event.image}" alt="${event.title}">
+      <img src="${image}" alt="${event.title}">
       <div class="event-body">
         <div class="badge">${event.category}</div>
         <h3>${event.title}</h3>
@@ -148,12 +328,12 @@ function renderEvents() {
         <div class="event-meta">
           <span>📍 ${event.city}</span>
           <span>📅 ${formatDate(event.date)}</span>
-          <span>🎟️ Min ${event.minToConfirm} • Max ${event.maxSeats}</span>
+          <span>🎟️ Min ${event.minToConfirm} • Max ${hasMaxSeats ? numericMax : '—'}</span>
         </div>
         <div>
           <div class="event-meta" style="justify-content: space-between;">
             <span>${totalRegistrations} pré-inscrits</span>
-            <span>${remaining} places restantes</span>
+            <span>${hasMaxSeats ? `${remaining} places restantes` : 'Places disponibles'}</span>
           </div>
           <div class="progress">
             <span style="width: ${progress}%"></span>
@@ -322,7 +502,7 @@ function validateForm() {
   return errors;
 }
 
-function handleSubmit(event) {
+async function handleSubmit(event) {
   event.preventDefault();
   if (!state.selectedEvent) return;
 
@@ -351,6 +531,12 @@ function handleSubmit(event) {
     feedback.textContent = 'Merci de valider le Captcha avant de soumettre votre pré-inscription.';
     return;
   }
+  const submitButton = form.querySelector('button[type="submit"]');
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = 'Envoi en cours…';
+  }
+
   const { plan, transport, pickup, qty, addons } = getFormState();
   const pricing = calculatePricing(state.selectedEvent, plan, transport, addons, qty);
 
@@ -373,18 +559,56 @@ function handleSubmit(event) {
   };
 
   try {
-    saveRegistration(record);
+    if (state.usingSupabase) {
+      const payload = {
+        event_id: record.eventId,
+        user_id: null,
+        email: record.email,
+        full_name: record.fullName,
+        plan: record.plan,
+        transport_key: record.plan === 'event_only' ? null : record.transport || null,
+        pickup_key: record.pickup || null,
+        qty: record.qty,
+        selected_addons: record.addons,
+        loyalty_opt_in: false,
+        insurance_option: null,
+        base_subtotal: pricing.perPerson * record.qty,
+        insurance_amount: 0,
+        estimated_total: record.estimatedTotal,
+        status: 'pending'
+      };
+
+      const { error } = await supabase.from('pre_registrations').insert(payload);
+      if (error) {
+        throw error;
+      }
+    } else {
+      saveRegistrationLocally(record);
+    }
+
     feedback.className = 'alert success';
-    feedback.textContent = 'Pré-inscription enregistrée ! Nous vous recontactons dès que le minimum est atteint.';
+    feedback.textContent =
+      'Pré-inscription enregistrée ! Nous vous recontactons dès que le minimum est atteint.';
     if (window.hcaptcha) {
       window.hcaptcha.reset();
     }
     form.reset();
     updateSummary();
+    if (state.usingSupabase) {
+      await refreshSupabaseStats(record.eventId);
+    } else {
+      renderEvents();
+    }
   } catch (error) {
+    console.error('Pre-registration error', error);
     feedback.className = 'alert danger';
-    feedback.textContent = 'Impossible de sauvegarder la pré-inscription dans ce navigateur.';
-    console.error(error);
+    feedback.textContent =
+      "Impossible d'enregistrer votre pré-inscription pour le moment. Merci de réessayer plus tard.";
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = 'Valider la pré-inscription';
+    }
   }
 }
 
@@ -421,11 +645,32 @@ function setupCards() {
   });
 }
 
-function hydrate() {
+async function loadEvents() {
+  state.loading = true;
+  state.error = null;
   renderEvents();
+
+  try {
+    const supabaseEvents = await fetchEventsFromSupabase();
+    state.events = supabaseEvents;
+    state.usingSupabase = true;
+  } catch (error) {
+    console.error('Unable to reach Supabase', error);
+    state.events = [...fallbackEvents];
+    state.usingSupabase = false;
+    state.error =
+      "Connexion à Supabase momentanément indisponible. Affichage des données de démonstration.";
+  } finally {
+    state.loading = false;
+    renderEvents();
+  }
+}
+
+async function hydrate() {
   setupFilters();
   setupDialog();
   setupCards();
+  await loadEvents();
 }
 
 hydrate();
