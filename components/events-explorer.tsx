@@ -20,7 +20,7 @@ export function EventsExplorer({ events }: { events: EventRecord[] }) {
     <div className="space-y-6">
       <EventFilters events={events} onFiltered={handleFiltered} />
       {filtered.length ? (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((event) => (
             <EventCard key={event.id} event={event} />
           ))}

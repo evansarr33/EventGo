@@ -4,8 +4,10 @@ import { defaultSettings } from './settings.js';
 const TAB_TITLES = {
   dashboard: 'Accueil & KPIs',
   events: 'Annonces & programmes',
+  projects: 'Consultation projets',
   clients: 'Clients & fidélité',
-  registrations: 'Support & pré-inscriptions',
+  dossiers: 'Traitement des dossiers',
+  support: 'Messagerie & chat',
   settings: 'Paramètres'
 };
 
@@ -14,6 +16,32 @@ const statusLabels = {
   published: { label: 'Publié', className: 'published' },
   confirmed: { label: 'Confirmé', className: 'confirmed' },
   closed: { label: 'Clôturé', className: 'closed' }
+};
+
+const registrationStatusLabels = {
+  pending: 'En attente',
+  approved: 'Validé',
+  awaiting_payment: 'Attente paiement',
+  invited_to_pay: 'Invitation envoyée',
+  paid: 'Payé',
+  needs_documents: 'Pièces manquantes',
+  cancelled: 'Annulé'
+};
+
+const REGISTRATION_STATUS_ORDER = [
+  'pending',
+  'approved',
+  'awaiting_payment',
+  'invited_to_pay',
+  'paid',
+  'needs_documents',
+  'cancelled'
+];
+
+const supportStatusLabels = {
+  open: 'Ouvert',
+  waiting: 'En attente',
+  closed: 'Clos'
 };
 
 const state = {
@@ -29,7 +57,28 @@ const state = {
     nights: [],
     addons: []
   },
-  schema: null
+  schema: null,
+  supportThreads: [],
+  supportMessages: {},
+  activeThreadId: null,
+  activeRegistrationId: null,
+  filteredPendingOnly: false,
+  notes: '',
+  todos: [],
+  focusProjectId: null
+};
+
+const urlParams = new URLSearchParams(window.location.search);
+const projectFromQuery = urlParams.get('project');
+if (projectFromQuery) {
+  document.body.dataset.projectOnly = 'true';
+  state.focusProjectId = projectFromQuery;
+  state.activeTab = 'projects';
+}
+
+const LOCAL_STORAGE_KEYS = {
+  notes: 'eventgo_admin_notes',
+  todos: 'eventgo_admin_todos'
 };
 
 function formatCurrency(value) {
@@ -210,7 +259,16 @@ function computeRegistrationStats(eventId) {
       acc[status] = (acc[status] || 0) + qty;
       return acc;
     },
-    { total: 0, pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0 }
+    {
+      total: 0,
+      pending: 0,
+      approved: 0,
+      awaiting_payment: 0,
+      invited_to_pay: 0,
+      paid: 0,
+      needs_documents: 0,
+      cancelled: 0
+    }
   );
 }
 
@@ -226,7 +284,16 @@ function computeFinancialStats(eventId) {
       }
       return acc;
     },
-    { total: 0, pending: 0, invited_to_pay: 0, paid: 0, cancelled: 0 }
+    {
+      total: 0,
+      pending: 0,
+      approved: 0,
+      awaiting_payment: 0,
+      invited_to_pay: 0,
+      paid: 0,
+      needs_documents: 0,
+      cancelled: 0
+    }
   );
 }
 
@@ -275,8 +342,8 @@ function computeFinancialForecast() {
     summary.threshold += thresholdRevenue;
     summary.max += maxRevenue;
     summary.gap += gapToThreshold;
-    summary.pending += revenue.pending;
-    summary.invited += revenue.invited_to_pay;
+    summary.pending += revenue.pending + revenue.approved + revenue.needs_documents;
+    summary.invited += revenue.invited_to_pay + revenue.awaiting_payment;
 
     const monthKey = startDate
       ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}`
@@ -341,6 +408,202 @@ function summarizeAddons(event, keys) {
   return parts.join(' + ');
 }
 
+function hydrateLocalState() {
+  try {
+    const storedNotes = localStorage.getItem(LOCAL_STORAGE_KEYS.notes);
+    if (typeof storedNotes === 'string') {
+      state.notes = storedNotes;
+    }
+  } catch (error) {
+    console.warn('Impossible de charger les notes locales', error);
+  }
+
+  try {
+    const storedTodos = localStorage.getItem(LOCAL_STORAGE_KEYS.todos);
+    if (storedTodos) {
+      const parsed = JSON.parse(storedTodos);
+      if (Array.isArray(parsed)) {
+        state.todos = parsed
+          .filter((item) => item && typeof item.id === 'string' && typeof item.label === 'string')
+          .map((item) => ({ id: item.id, label: item.label, done: Boolean(item.done) }));
+      }
+    }
+  } catch (error) {
+    console.warn('Impossible de charger les tâches locales', error);
+  }
+}
+
+function persistNotes() {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEYS.notes, state.notes || '');
+  } catch (error) {
+    console.warn('Sauvegarde des notes impossible', error);
+  }
+}
+
+function persistTodos() {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEYS.todos, JSON.stringify(state.todos));
+  } catch (error) {
+    console.warn('Sauvegarde des tâches impossible', error);
+  }
+}
+
+function renderNotes() {
+  const textarea = document.querySelector('#ops-notes');
+  if (!textarea) return;
+  textarea.value = state.notes || '';
+}
+
+function renderTodos() {
+  const list = document.querySelector('#ops-todos');
+  const empty = document.querySelector('#ops-todos-empty');
+  if (!list || !empty) return;
+
+  list.innerHTML = '';
+  if (!state.todos.length) {
+    empty.hidden = false;
+    return;
+  }
+
+  empty.hidden = true;
+  state.todos.forEach((todo) => {
+    const item = document.createElement('li');
+    item.className = 'todo-item';
+    if (todo.done) item.classList.add('is-completed');
+    item.dataset.todo = todo.id;
+    item.innerHTML = `
+      <span>${todo.label}</span>
+      <div class="todo-item__actions">
+        <button type="button" data-todo-action="toggle" data-id="${todo.id}">${todo.done ? 'Réactiver' : 'Terminer'}</button>
+        <button type="button" data-todo-action="remove" data-id="${todo.id}">Supprimer</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function computeAutoTasks() {
+  const tasks = [];
+
+  state.events.forEach((event) => {
+    const stats = computeRegistrationStats(event.id);
+    const remainingToMin = Math.max(event.minToConfirm - stats.total, 0);
+    const progress = event.minToConfirm > 0 ? Math.round((stats.total / event.minToConfirm) * 100) : 0;
+
+    if (event.status === 'published' && event.minToConfirm > 0 && progress < 60) {
+      tasks.push(`Relancer ${event.title} : ${progress}% du seuil atteint (${remainingToMin} places à confirmer).`);
+    }
+
+    if (event.maxSeats && event.maxSeats - stats.total <= 5) {
+      tasks.push(`Capacité quasi atteinte sur ${event.title} (${event.maxSeats - stats.total} places restantes).`);
+    }
+  });
+
+  const pending = state.registrations.filter((registration) => registration.status === 'pending');
+  if (pending.length) {
+    tasks.push(`${pending.length} dossier(s) en attente de validation.`);
+  }
+
+  const waitingDocs = state.registrations.filter((registration) => registration.status === 'needs_documents');
+  if (waitingDocs.length) {
+    tasks.push(`${waitingDocs.length} dossier(s) nécessitent des pièces complémentaires.`);
+  }
+
+  const awaitingPayment = state.registrations.filter((registration) => registration.status === 'awaiting_payment');
+  if (awaitingPayment.length) {
+    tasks.push(`${awaitingPayment.length} groupe(s) en attente de paiement.`);
+  }
+
+  const openThreads = state.supportThreads.filter((thread) => thread.status !== 'closed');
+  if (openThreads.length) {
+    tasks.push(`${openThreads.length} conversation(s) clients à traiter.`);
+  }
+
+  return tasks;
+}
+
+function renderAutoTasks() {
+  const list = document.querySelector('#auto-task-list');
+  if (!list) return;
+  list.innerHTML = '';
+  const tasks = computeAutoTasks();
+
+  if (!tasks.length) {
+    const empty = document.createElement('li');
+    empty.className = 'todo-empty';
+    empty.textContent = 'Aucune alerte prioritaire pour le moment.';
+    list.appendChild(empty);
+    return;
+  }
+
+  tasks.forEach((task) => {
+    const item = document.createElement('li');
+    item.textContent = task;
+    list.appendChild(item);
+  });
+}
+
+function setupNotesAndTodos() {
+  const notesInput = document.querySelector('#ops-notes');
+  const addButton = document.querySelector('#add-todo-btn');
+  const form = document.querySelector('#todo-form');
+  const todoInput = form?.querySelector('input[name="todo"]');
+
+  if (notesInput) {
+    notesInput.value = state.notes || '';
+    notesInput.addEventListener('input', (event) => {
+      state.notes = event.target.value;
+      persistNotes();
+    });
+  }
+
+  if (addButton && form && todoInput) {
+    addButton.addEventListener('click', () => {
+      form.hidden = false;
+      todoInput.focus();
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = todoInput.value.trim();
+      if (!value) return;
+      const todo = {
+        id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        label: value,
+        done: false
+      };
+      state.todos.push(todo);
+      persistTodos();
+      renderTodos();
+      form.reset();
+      form.hidden = true;
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-todo-action]');
+    if (!button) return;
+    const id = button.getAttribute('data-id');
+    if (!id) return;
+
+    if (button.dataset.todoAction === 'toggle') {
+      const todo = state.todos.find((item) => item.id === id);
+      if (todo) {
+        todo.done = !todo.done;
+        persistTodos();
+        renderTodos();
+      }
+    } else if (button.dataset.todoAction === 'remove') {
+      state.todos = state.todos.filter((item) => item.id !== id);
+      persistTodos();
+      renderTodos();
+    }
+  });
+
+  renderTodos();
+}
+
 function updateDashboardMetrics() {
   const metricActive = document.querySelector('#metric-active-events');
   const metricAvgFill = document.querySelector('#metric-avg-fill');
@@ -385,6 +648,7 @@ function renderDashboard() {
 
   updateDashboardMetrics();
   renderFinancialForecast();
+  renderAutoTasks();
 
   if (state.events.length === 0) {
     const row = document.createElement('tr');
@@ -578,21 +842,410 @@ function renderEventsList() {
   });
 }
 
+function renderProjectList() {
+  const list = document.querySelector('#project-list');
+  const counter = document.querySelector('#project-count');
+  if (!list) return;
+  list.innerHTML = '';
+
+  if (counter) {
+    counter.textContent = `${state.events.length.toLocaleString('fr-FR')} projet(s)`;
+  }
+
+  if (state.events.length === 0) {
+    state.focusProjectId = null;
+    const empty = document.createElement('li');
+    empty.className = 'project-empty';
+    empty.textContent = 'Ajoutez un premier évènement pour consulter les dossiers associés.';
+    list.appendChild(empty);
+    return;
+  }
+
+  state.events
+    .slice()
+    .sort((a, b) => {
+      const aDate = a.startDate ? new Date(`${a.startDate}T00:00`).getTime() : Number.MAX_SAFE_INTEGER;
+      const bDate = b.startDate ? new Date(`${b.startDate}T00:00`).getTime() : Number.MAX_SAFE_INTEGER;
+      return aDate - bDate;
+    })
+    .forEach((event) => {
+      const stats = computeRegistrationStats(event.id);
+      const progress = event.minToConfirm > 0 ? Math.round((stats.total / event.minToConfirm) * 100) : 0;
+      const item = document.createElement('li');
+      item.className = 'project-item';
+      if (state.focusProjectId === event.id) {
+        item.classList.add('is-active');
+      }
+      item.dataset.project = event.id;
+      item.innerHTML = `
+        <strong>${event.title}</strong>
+        <small>${event.city} · ${progress}% du seuil · ${stats.total} pré-inscrits</small>
+      `;
+      list.appendChild(item);
+    });
+}
+
+function renderProjectDetail(projectId) {
+  const detailCard = document.querySelector('#project-detail');
+  const titleEl = document.querySelector('#project-detail-title');
+  const metaEl = document.querySelector('#project-detail-meta');
+  const membersEl = document.querySelector('#project-members');
+  const actionsEl = document.querySelector('#project-detail-actions');
+  const emptyState = document.querySelector('#project-empty-state');
+  if (!detailCard) return;
+
+  if (!projectId) {
+    if (emptyState) emptyState.hidden = false;
+    if (metaEl) metaEl.innerHTML = '';
+    if (membersEl) membersEl.innerHTML = '';
+    if (actionsEl) actionsEl.hidden = true;
+    return;
+  }
+
+  const event = state.events.find((item) => item.id === projectId);
+  if (!event) {
+    if (emptyState) emptyState.hidden = false;
+    if (metaEl) metaEl.innerHTML = '';
+    if (membersEl) membersEl.innerHTML = '';
+    if (actionsEl) actionsEl.hidden = true;
+    return;
+  }
+
+  state.focusProjectId = projectId;
+  renderProjectList();
+
+  if (emptyState) emptyState.hidden = true;
+  if (titleEl) titleEl.textContent = event.title;
+
+  const status = statusLabels[event.status] || { label: event.status, className: 'published' };
+  const stats = computeRegistrationStats(event.id);
+  const progress = event.minToConfirm > 0 ? Math.round((stats.total / event.minToConfirm) * 100) : 0;
+  if (metaEl) {
+    metaEl.innerHTML = `
+      <span>${event.city} · ${formatRange(event.startDate, event.endDate)}</span>
+      <span>${status.label} · ${event.category}</span>
+      <span>${stats.total} pré-inscrits · ${progress}% du seuil</span>
+    `;
+  }
+
+  if (actionsEl) {
+    actionsEl.hidden = false;
+    actionsEl.innerHTML = '';
+    const openButton = document.createElement('a');
+    openButton.className = 'button ghost';
+    openButton.href = `./admin.html?project=${event.id}`;
+    openButton.target = '_blank';
+    openButton.rel = 'noopener';
+    openButton.textContent = 'Ouvrir en page dédiée';
+    actionsEl.appendChild(openButton);
+
+    if (document.body.dataset.projectOnly === 'true') {
+      const backButton = document.createElement('a');
+      backButton.className = 'button ghost';
+      backButton.href = './admin.html';
+      backButton.textContent = 'Retour interface complète';
+      actionsEl.appendChild(backButton);
+    }
+  }
+
+  if (membersEl) {
+    membersEl.innerHTML = '';
+    const registrations = state.registrations.filter((registration) => registration.eventId === event.id);
+    if (!registrations.length) {
+      const empty = document.createElement('p');
+      empty.className = 'project-empty';
+      empty.textContent = 'Aucun participant inscrit pour le moment sur ce projet.';
+      membersEl.appendChild(empty);
+    } else {
+      registrations.forEach((registration) => {
+        const block = document.createElement('div');
+        block.className = 'project-member';
+        const header = document.createElement('strong');
+        header.textContent = registration.fullName || registration.email;
+        block.appendChild(header);
+        const tags = document.createElement('div');
+        tags.className = 'project-member__tags';
+        tags.innerHTML = `
+          <span>${registration.qty} place(s)</span>
+          <span>${planLabel(registration.plan)}</span>
+          <span>${registrationStatusLabels[registration.status] || registration.status}</span>
+        `;
+        block.appendChild(tags);
+        const addons = summarizeAddons(event, registration.selectedAddons);
+        if (addons !== '—') {
+          const addonsEl = document.createElement('span');
+          addonsEl.className = 'metric-caption';
+          addonsEl.textContent = `Options : ${addons}`;
+          block.appendChild(addonsEl);
+        }
+        membersEl.appendChild(block);
+      });
+    }
+  }
+}
+
+function renderSupportThreads() {
+  const list = document.querySelector('#support-thread-list');
+  const emptyState = document.querySelector('#support-empty-state');
+  if (!list) return;
+  list.innerHTML = '';
+
+  if (!state.supportThreads.length) {
+    if (emptyState) emptyState.hidden = false;
+    const conversation = document.querySelector('#support-conversation');
+    if (conversation) conversation.hidden = true;
+    return;
+  }
+
+  if (emptyState) emptyState.hidden = true;
+
+  let shouldOpenDefault = false;
+  if (state.activeThreadId) {
+    const exists = state.supportThreads.some((thread) => thread.id === state.activeThreadId);
+    if (!exists) {
+      state.activeThreadId = state.supportThreads[0].id;
+      shouldOpenDefault = true;
+    }
+  } else {
+    state.activeThreadId = state.supportThreads[0].id;
+    shouldOpenDefault = true;
+  }
+
+  state.supportThreads
+    .slice()
+    .sort((a, b) => new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime())
+    .forEach((thread) => {
+      const registration = thread.pre_registration_id
+        ? state.registrations.find((item) => item.id === thread.pre_registration_id)
+        : null;
+      const eventTitle = thread.preview?.event_title || (registration ? state.events.find((event) => event.id === registration.eventId)?.title : 'Conversation client');
+      const clientName = registration?.fullName || 'Client EventGo';
+      const item = document.createElement('li');
+      item.className = 'support-thread';
+      if (state.activeThreadId === thread.id) {
+        item.classList.add('is-active');
+      }
+      item.dataset.thread = thread.id;
+      const lastMessage = thread.preview?.last_message
+        ? thread.preview.last_message.slice(0, 120)
+        : 'Aucun message pour le moment';
+      const updatedAt = thread.preview?.last_message_at || thread.updated_at || thread.created_at;
+      const formattedDate = updatedAt ? new Date(updatedAt).toLocaleString('fr-FR') : '';
+      item.innerHTML = `
+        <strong>${clientName}</strong>
+        <small>${eventTitle}</small>
+        <small>${supportStatusLabels[thread.status] || thread.status} · ${formattedDate}</small>
+        <small>${lastMessage}</small>
+      `;
+      list.appendChild(item);
+    });
+
+  if (shouldOpenDefault && state.activeThreadId) {
+    openSupportThread(state.activeThreadId);
+  }
+}
+
+async function loadSupportMessages(threadId) {
+  if (state.supportMessages[threadId]) {
+    return state.supportMessages[threadId];
+  }
+  const { data, error } = await supabase
+    .from('support_messages')
+    .select('id,author_type,message,created_at,thread_id')
+    .eq('thread_id', threadId)
+    .order('created_at', { ascending: true });
+  if (error) {
+    console.error(error);
+    state.supportMessages[threadId] = [];
+    return [];
+  }
+  state.supportMessages[threadId] = data || [];
+  return state.supportMessages[threadId];
+}
+
+function renderSupportMessages(threadId) {
+  const container = document.querySelector('#support-messages');
+  if (!container) return;
+  container.innerHTML = '';
+  const messages = state.supportMessages[threadId] || [];
+  if (!messages.length) {
+    const empty = document.createElement('p');
+    empty.className = 'support-empty';
+    empty.textContent = 'Aucun message pour l’instant.';
+    container.appendChild(empty);
+    return;
+  }
+
+  messages.forEach((message) => {
+    const block = document.createElement('div');
+    block.className = `support-message support-message--${message.author_type === 'staff' ? 'staff' : 'client'}`;
+    const content = document.createElement('p');
+    content.textContent = message.message;
+    const meta = document.createElement('span');
+    meta.className = 'support-message__meta';
+    const authorLabel = message.author_type === 'staff' ? 'EventGo' : 'Client';
+    meta.textContent = `${authorLabel} · ${new Date(message.created_at).toLocaleString('fr-FR')}`;
+    block.appendChild(content);
+    block.appendChild(meta);
+    container.appendChild(block);
+  });
+}
+
+async function openSupportThread(threadId) {
+  if (!threadId) return;
+  state.activeThreadId = threadId;
+  renderSupportThreads();
+
+  const conversation = document.querySelector('#support-conversation');
+  const emptyState = document.querySelector('#support-empty-state');
+  const titleEl = document.querySelector('#support-thread-title');
+  const updatedEl = document.querySelector('#support-thread-updated');
+  const statusSelect = document.querySelector('#support-status-select');
+  if (emptyState) emptyState.hidden = true;
+  if (conversation) conversation.hidden = false;
+
+  const thread = state.supportThreads.find((item) => item.id === threadId);
+  const registration = thread?.pre_registration_id
+    ? state.registrations.find((item) => item.id === thread.pre_registration_id)
+    : null;
+  const event = registration ? state.events.find((item) => item.id === registration.eventId) : null;
+
+  if (titleEl) {
+    const eventTitle = thread?.preview?.event_title || event?.title || 'Conversation client';
+    const clientName = registration?.fullName || 'Client EventGo';
+    titleEl.textContent = `${clientName} — ${eventTitle}`;
+  }
+
+  if (updatedEl) {
+    const updatedAt = thread?.preview?.last_message_at || thread?.updated_at || thread?.created_at;
+    updatedEl.textContent = updatedAt ? new Date(updatedAt).toLocaleString('fr-FR') : '';
+  }
+
+  if (statusSelect && thread?.status) {
+    statusSelect.value = thread.status;
+  }
+
+  await loadSupportMessages(threadId);
+  renderSupportMessages(threadId);
+}
+
+async function updateSupportThreadStatus(threadId, status) {
+  if (!threadId) return;
+  const { error } = await supabase.from('support_threads').update({ status }).eq('id', threadId);
+  if (error) throw error;
+  const thread = state.supportThreads.find((item) => item.id === threadId);
+  if (thread) {
+    thread.status = status;
+    thread.updated_at = new Date().toISOString();
+  }
+  renderSupportThreads();
+  renderAutoTasks();
+}
+
+function setupSupportInteractions() {
+  const list = document.querySelector('#support-thread-list');
+  const form = document.querySelector('#support-reply-form');
+  const input = document.querySelector('#support-reply-input');
+  const statusSelect = document.querySelector('#support-status-select');
+
+  if (list) {
+    list.addEventListener('click', (event) => {
+      const item = event.target.closest('.support-thread[data-thread]');
+      if (!item) return;
+      const threadId = item.dataset.thread;
+      openSupportThread(threadId);
+    });
+  }
+
+  if (form && input) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!state.activeThreadId) return;
+      const message = input.value.trim();
+      if (!message) return;
+      const payload = { thread_id: state.activeThreadId, author_type: 'staff', message };
+      const { data, error } = await supabase.from('support_messages').insert(payload).select().single();
+      if (error) {
+        console.error(error);
+        return;
+      }
+      const newMessage = data || payload;
+      if (!state.supportMessages[state.activeThreadId]) {
+        state.supportMessages[state.activeThreadId] = [];
+      }
+      state.supportMessages[state.activeThreadId].push(newMessage);
+      input.value = '';
+      renderSupportMessages(state.activeThreadId);
+      const thread = state.supportThreads.find((item) => item.id === state.activeThreadId);
+      if (thread) {
+        thread.preview = {
+          thread_id: thread.id,
+          event_title: thread.preview?.event_title || '',
+          last_message: newMessage.message,
+          last_message_author: 'staff',
+          last_message_at: newMessage.created_at
+        };
+        thread.updated_at = newMessage.created_at;
+      }
+      renderSupportThreads();
+      renderAutoTasks();
+    });
+  }
+
+  if (statusSelect) {
+    statusSelect.addEventListener('change', async (event) => {
+      if (!state.activeThreadId) return;
+      try {
+        await updateSupportThreadStatus(state.activeThreadId, event.target.value);
+      } catch (error) {
+        console.error(error);
+      }
+    });
+  }
+}
+
+function setupProjectsInteractions() {
+  const list = document.querySelector('#project-list');
+  if (list) {
+    list.addEventListener('click', (event) => {
+      const item = event.target.closest('.project-item[data-project]');
+      if (!item) return;
+      const projectId = item.dataset.project;
+      renderProjectDetail(projectId);
+    });
+  }
+}
+
 function renderRegistrations() {
   const tbody = document.querySelector('#registrations-table');
   tbody.innerHTML = '';
 
-  if (state.registrations.length === 0) {
+  const registrations = state.filteredPendingOnly
+    ? state.registrations.filter((registration) => registration.status === 'pending')
+    : state.registrations;
+
+  if (!state.activeRegistrationId && registrations.length) {
+    state.activeRegistrationId = registrations[0].id;
+  } else if (state.activeRegistrationId) {
+    const exists = registrations.some((registration) => registration.id === state.activeRegistrationId);
+    if (!exists) {
+      state.activeRegistrationId = registrations[0] ? registrations[0].id : null;
+    }
+  }
+
+  if (registrations.length === 0) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
     cell.colSpan = 10;
-    cell.textContent = 'Aucune pré-inscription enregistrée pour le moment.';
+    cell.textContent = state.filteredPendingOnly
+      ? 'Aucun dossier en attente. Tous les dossiers ont été traités.'
+      : 'Aucune pré-inscription enregistrée pour le moment.';
     row.appendChild(cell);
     tbody.appendChild(row);
     return;
   }
 
-  state.registrations.forEach((registration) => {
+  registrations.forEach((registration) => {
     const event = state.events.find((item) => item.id === registration.eventId);
     const transportLabel =
       registration.transportKey && event
@@ -607,6 +1260,10 @@ function renderRegistrations() {
         : `Partielle 25%<br><small>${formatCurrency(registration.insuranceAmount)}</small>`;
 
     const tr = document.createElement('tr');
+    tr.dataset.registration = registration.id;
+    if (state.activeRegistrationId === registration.id) {
+      tr.classList.add('is-active');
+    }
     tr.innerHTML = `
       <td>${registration.fullName || '—'}</td>
       <td>${registration.email}</td>
@@ -619,14 +1276,162 @@ function renderRegistrations() {
       <td>${insuranceCell}</td>
       <td>
         <select data-action="update-status" data-registration="${registration.id}">
-          <option value="pending" ${registration.status === 'pending' ? 'selected' : ''}>pending</option>
-          <option value="invited_to_pay" ${registration.status === 'invited_to_pay' ? 'selected' : ''}>invited_to_pay</option>
-          <option value="paid" ${registration.status === 'paid' ? 'selected' : ''}>paid</option>
-          <option value="cancelled" ${registration.status === 'cancelled' ? 'selected' : ''}>cancelled</option>
+          ${REGISTRATION_STATUS_ORDER.map(
+            (status) =>
+              `<option value="${status}" ${registration.status === status ? 'selected' : ''}>${
+                registrationStatusLabels[status]
+              }</option>`
+          ).join('')}
         </select>
       </td>
     `;
     tbody.appendChild(tr);
+  });
+
+  renderDossierReview();
+}
+
+function renderDossierReview() {
+  const container = document.querySelector('#dossier-review');
+  if (!container) return;
+  const emptyState = document.querySelector('#dossier-empty-state');
+  const content = document.querySelector('#dossier-review-content');
+  const meta = document.querySelector('#dossier-review-meta');
+  const optionsContainer = document.querySelector('#dossier-review-options');
+  const statusChip = document.querySelector('#dossier-review-status');
+
+  if (!state.activeRegistrationId) {
+    if (emptyState) emptyState.hidden = false;
+    if (content) content.hidden = true;
+    if (statusChip) statusChip.hidden = true;
+    return;
+  }
+
+  const registration = state.registrations.find((item) => item.id === state.activeRegistrationId);
+  const event = registration ? state.events.find((item) => item.id === registration.eventId) : null;
+
+  if (!registration) {
+    state.activeRegistrationId = null;
+    renderDossierReview();
+    return;
+  }
+
+  if (emptyState) emptyState.hidden = true;
+  if (content) content.hidden = false;
+
+  if (statusChip) {
+    statusChip.hidden = false;
+    statusChip.textContent = registrationStatusLabels[registration.status] || registration.status;
+  }
+
+  const programme = event ? `${event.title} · ${formatRange(event.startDate, event.endDate)}` : 'Évènement à confirmer';
+  const loyaltyLabel = registration.loyaltyOptIn ? 'Fidélité activée' : 'Fidélité non activée';
+  if (meta) {
+    meta.innerHTML = `
+      <strong>${registration.fullName || 'Contact à compléter'}</strong>
+      <span>${registration.email}</span>
+      <span>${programme}</span>
+      <span>${registration.qty} place(s) · ${planLabel(registration.plan)} · ${loyaltyLabel}</span>
+      <span>Total estimé : ${formatCurrency(registration.estimatedTotal)}</span>
+    `;
+  }
+
+  if (optionsContainer) {
+    optionsContainer.innerHTML = '';
+
+    const transportLabel = event
+      ? event.transports.find((item) => item.key === registration.transportKey)?.label || 'Transport libre'
+      : 'Transport libre';
+    const pickupLabel = event
+      ? event.pickupPoints.find((item) => item.key === registration.pickupKey)?.label || 'Point à confirmer'
+      : 'Point à confirmer';
+    const addonsLabel = summarizeAddons(event, registration.selectedAddons);
+    const insuranceLabel =
+      registration.insuranceOption === 'full'
+        ? 'Assurance totale 35% recommandée'
+        : 'Assurance partielle 25% (optionnelle)';
+
+    const entries = [
+      {
+        title: 'Coordonnées',
+        values: [registration.email, loyaltyLabel]
+      },
+      {
+        title: 'Transport & ramassage',
+        values: [transportLabel, pickupLabel]
+      },
+      {
+        title: 'Assurance',
+        values: [insuranceLabel]
+      },
+      {
+        title: 'Options',
+        values: [addonsLabel !== '—' ? addonsLabel : 'Aucune option sélectionnée']
+      }
+    ];
+
+    entries.forEach((entry) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'project-member';
+      const title = document.createElement('strong');
+      title.textContent = entry.title;
+      wrapper.appendChild(title);
+      const tags = document.createElement('div');
+      tags.className = 'project-member__tags';
+      entry.values
+        .filter(Boolean)
+        .forEach((value) => {
+          const span = document.createElement('span');
+          span.textContent = value;
+          tags.appendChild(span);
+        });
+      wrapper.appendChild(tags);
+      optionsContainer.appendChild(wrapper);
+    });
+  }
+}
+
+function handleDossierAction(action) {
+  if (!state.activeRegistrationId) return;
+  let statusToApply = null;
+  if (action === 'approve') statusToApply = 'approved';
+  if (action === 'awaiting_payment') statusToApply = 'awaiting_payment';
+  if (action === 'needs_documents') statusToApply = 'needs_documents';
+  if (action === 'cancelled') statusToApply = 'cancelled';
+  if (!statusToApply) return;
+  updateRegistrationStatus(state.activeRegistrationId, statusToApply).catch((error) => {
+    console.error('Impossible de mettre à jour le dossier', error);
+  });
+}
+
+function setupDossierInteractions() {
+  const table = document.querySelector('#registrations-table');
+  const filterBtn = document.querySelector('#filter-pending');
+
+  if (table) {
+    table.addEventListener('click', (event) => {
+      const row = event.target.closest('tr[data-registration]');
+      if (!row) return;
+      const registrationId = row.dataset.registration;
+      if (!registrationId) return;
+      state.activeRegistrationId = registrationId;
+      renderRegistrations();
+    });
+  }
+
+  if (filterBtn) {
+    filterBtn.addEventListener('click', () => {
+      state.filteredPendingOnly = !state.filteredPendingOnly;
+      filterBtn.textContent = state.filteredPendingOnly ? 'Afficher tous les dossiers' : 'Voir les en attente';
+      renderRegistrations();
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    const actionBtn = event.target.closest('[data-dossier-action]');
+    if (!actionBtn) return;
+    const action = actionBtn.getAttribute('data-dossier-action');
+    handleDossierAction(action);
   });
 }
 
@@ -1060,10 +1865,48 @@ async function loadData(attempt = 0) {
     state.clients = clientsData || [];
   }
 
+  const { data: threadsData, error: threadsError } = await supabase
+    .from('support_threads')
+    .select('id,status,created_at,updated_at,user_id,pre_registration_id')
+    .order('updated_at', { ascending: false });
+
+  let threadPreviewData = [];
+  if (!threadsError) {
+    const { data: viewData, error: viewError } = await supabase
+      .from('client_trip_chat_view')
+      .select('thread_id,event_title,last_message_at,last_message_author,last_message');
+    if (viewError) {
+      console.error(viewError);
+    } else if (Array.isArray(viewData)) {
+      threadPreviewData = viewData;
+    }
+  }
+
+  if (threadsError) {
+    console.error(threadsError);
+    state.supportThreads = [];
+  } else {
+    state.supportThreads = Array.isArray(threadsData)
+      ? threadsData.map((thread) => ({
+          ...thread,
+          preview: threadPreviewData.find((item) => item.thread_id === thread.id) || null
+        }))
+      : [];
+  }
+
   renderDashboard();
   renderEventsList();
+  renderProjectList();
+  if (!state.focusProjectId && state.events.length) {
+    state.focusProjectId = state.events[0].id;
+  }
+  renderProjectDetail(state.focusProjectId);
   renderRegistrations();
   renderClients();
+  renderSupportThreads();
+  if (!state.activeThreadId && state.supportThreads.length) {
+    openSupportThread(state.supportThreads[0].id);
+  }
   renderSettings();
 }
 
@@ -1073,6 +1916,8 @@ async function updateRegistrationStatus(registrationId, status) {
   const registration = state.registrations.find((item) => item.id === registrationId);
   if (registration) registration.status = status;
   renderDashboard();
+  renderRegistrations();
+  renderProjectDetail(state.focusProjectId);
 }
 
 async function updateEventStatus(eventId, status) {
@@ -1082,6 +1927,8 @@ async function updateEventStatus(eventId, status) {
   if (event) event.status = status;
   renderDashboard();
   renderEventsList();
+  renderProjectList();
+  renderProjectDetail(state.focusProjectId);
 }
 
 async function confirmThreshold(eventId) {
@@ -1100,6 +1947,11 @@ async function deleteEvent(eventId) {
   state.events = state.events.filter((event) => event.id !== eventId);
   renderDashboard();
   renderEventsList();
+  if (state.focusProjectId === eventId) {
+    state.focusProjectId = state.events[0]?.id || null;
+  }
+  renderProjectList();
+  renderProjectDetail(state.focusProjectId);
 }
 
 async function duplicateEvent(eventId) {
@@ -1364,6 +2216,11 @@ async function initialize() {
   handleSidebarNavigation();
   setupFormCollections();
   setupEventDelegation();
+  hydrateLocalState();
+  setupNotesAndTodos();
+  setupDossierInteractions();
+  setupProjectsInteractions();
+  setupSupportInteractions();
   renderAllCollections();
 
   const {

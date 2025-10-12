@@ -24,22 +24,37 @@ export function EventCard({ event }: { event: EventRecord }) {
     return event.base_price;
   }, [event.base_price, event.transports]);
 
+  const eventDateLabel = event.date ? formatDate(event.date) : "Dates à confirmer";
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       {event.image_url ? (
         <div className="relative h-48 w-full">
           <Image src={event.image_url} alt={event.title} fill className="object-cover" />
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/70 via-slate-900/10 to-transparent"
+            aria-hidden="true"
+          />
+          <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-4">
+            <Badge className="bg-brand-600 text-white shadow-lg ring-1 ring-white/30">
+              {event.category}
+            </Badge>
+            <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm">
+              {eventDateLabel}
+            </span>
+          </div>
         </div>
       ) : (
-        <div className="flex h-48 items-center justify-center bg-slate-100 text-slate-500">
+        <div className="relative flex h-48 items-center justify-center bg-slate-100 text-slate-500">
           Pas d’image disponible
+          <div className="absolute inset-x-4 bottom-4 flex items-center justify-start">
+            <Badge className="bg-brand-600 text-white shadow-lg ring-1 ring-white/30">
+              {event.category}
+            </Badge>
+          </div>
         </div>
       )}
       <div className="flex flex-1 flex-col gap-4 p-5">
-        <div className="flex items-center justify-between">
-          <Badge>{event.category}</Badge>
-          <span className="text-sm font-medium text-brand-600">{formatDate(event.date)}</span>
-        </div>
         <div className="space-y-2">
           <h3 className="text-lg font-semibold text-slate-900">{event.title}</h3>
           <p className="text-sm text-slate-600">Départ de {event.city}</p>
