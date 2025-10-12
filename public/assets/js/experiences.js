@@ -212,7 +212,7 @@ function renderExperienceCard(event) {
       ${addonLabels.length ? `<div style="font-size: 0.9rem; color: var(--text-muted);"><strong>Add-ons :</strong> ${addonLabels.join(', ')}</div>` : ''}
     </div>
     <div style="display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center;">
-      <a class="button" style="text-decoration: none;" href="/?eventId=${event.id}#catalogue">Pré-inscrire mon groupe</a>
+      <a class="button" style="text-decoration: none;" href="/pre-inscription.html?event=${event.id}">Pré-inscrire mon groupe</a>
       <span style="font-size: 0.85rem; color: var(--text-muted);">${totalRegistrations} pré-inscrits suivis en temps réel</span>
     </div>
   `;

@@ -4,7 +4,8 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 
 ## 1. Contenu du livrable
 
-- `public/index.html` : catalogue public (habillage premium, filtres, timeline multi-jours, indicateur « En autonomie / Accompagné », modal de pré-inscription connectée au compte, hCaptcha, CTA suivi).
+- `public/index.html` : catalogue public (habillage premium, filtres, timeline multi-jours, indicateur « En autonomie / Accompagné », CTA vers la page de pré-inscription, hCaptcha sur page dédiée, CTA suivi).
+- `public/pre-inscription.html` + `assets/js/preinscription.js` : page de pré-inscription complète (auth obligatoire, options, assurances, résumé, insertion Supabase).
 - `public/admin.html` : back-office connecté (auth Supabase, shell multi-modules : accueil KPI, annonces, clients & fidélité, support & pré-inscriptions, paramètres).
 - `public/experiences.html` + `assets/js/experiences.js` : vitrine des départs (filtres catégorie/durée, stats globales, redirection profonde vers le catalogue principal).
 - `public/comment-ca-marche.html` : parcours détaillé, automatisations et FAQ.
@@ -30,7 +31,7 @@ Cette notice décrit le fonctionnement du site EventGo livré en HTML statique m
 ## 3. Fonctionnement courant
 
 - Le catalogue charge les évènements via Supabase (`events` + itinéraires + relations), calcule la progression min/max, affiche le mode de supervision et restitue les nuitées/add-ons sous forme de timeline.
-- La modal de pré-inscription calcule les montants (billet, transport, nuitées, add-ons) puis ajoute automatiquement l’assurance partielle (25%) ou totale (35% au choix). L’insertion (`pending`) requiert une session Supabase Auth client, le token hCaptcha et communique une référence dossier.
+- La page de pré-inscription calcule les montants (billet, transport, nuitées, add-ons) puis ajoute automatiquement l’assurance partielle (25%) ou totale (35% au choix). L’insertion (`pending`) requiert une session Supabase Auth client, le token hCaptcha et communique une référence dossier.
 - Le back-office nécessite une session Supabase Auth (email/mot de passe) : une fois connecté, il charge et met à jour directement les tables via les modules dédiés.
 - Les collections `event_transports`, `pickup_points`, `event_addons` sont régénérées à chaque sauvegarde. Les nuitées sont stockées sous la forme d’add-ons `night-AAAA-MM-JJ`.
 - L’action « Seuil atteint » passe l’évènement en `confirmed`, met toutes les pré-inscriptions `pending` en `invited_to_pay` et prépare la future génération des liens Stripe (non branchée).

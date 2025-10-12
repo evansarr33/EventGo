@@ -292,9 +292,9 @@ async function fetchEvents(attempt = 0) {
   if (state.deepLinkId) {
     const targetEvent = state.events.find((event) => event.id === state.deepLinkId);
     if (targetEvent) {
-      showDialog(targetEvent);
-      state.deepLinkId = null;
+      window.location.href = `/pre-inscription.html?event=${targetEvent.id}`;
     }
+    state.deepLinkId = null;
   }
   renderEvents();
   computeHeroStats(state.events);
@@ -435,9 +435,11 @@ function renderEvents() {
             <span class="event-card__price">À partir de ${formatCurrency(event.basePrice)}</span>
             <span class="event-card__quota">${totalRegistrations} pré-inscrits · ${remaining} places restantes</span>
           </div>
-          <button class="button" data-action="pre-register" data-event="${event.id}" ${
-            event.status === 'closed' ? 'disabled' : ''
-          }>Pré-inscription</button>
+          <a class="button" href="/pre-inscription.html?event=${event.id}" ${
+            event.status === 'closed' ? 'aria-disabled="true" tabindex="-1"' : ''
+          } style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">
+            Pré-inscription
+          </a>
         </div>
       </div>
     `;
@@ -1059,10 +1061,6 @@ function registerAuthListener() {
 
 async function initialize() {
   setupFilters();
-  setupDialog();
-  setupCards();
-  await bootstrapAuth();
-  registerAuthListener();
   const params = new URLSearchParams(window.location.search);
   const deepLinkId = params.get('eventId');
   if (deepLinkId) {

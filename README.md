@@ -7,25 +7,27 @@ Projet front-end HTML/JS déployé sur Vercel, entièrement connecté à Supabas
 ```
 EventGo/
 ├── public/
-│   ├── index.html          # Catalogue public avec filtres et modal de pré-inscription connectée au compte client
+│   ├── index.html          # Catalogue public avec filtres et redirection vers la page dédiée de pré-inscription
 │   ├── admin.html          # Back-office connecté (auth Supabase, dashboard, modules d'annonces & support)
 │   ├── experiences.html    # Page « Expériences » avec filtre avancé et stats globales
 │   ├── comment-ca-marche.html # Parcours détaillé & FAQ
 │   ├── entreprises.html    # Offre B2B / CE / agences
 │   ├── contact.html        # Formulaire de mise en relation + programme partenaires
 │   ├── suivi.html          # Suivi client (statut des pré-inscriptions)
-│   └── espace-client.html  # Portail client (auth, voyages, fidélité, messagerie)
+│   ├── espace-client.html  # Portail client (auth, voyages, fidélité, messagerie)
+│   └── pre-inscription.html # Page complète de pré-inscription (formule, transports, add-ons, assurance)
 │   └── assets/
 │       ├── css/styles.css  # Design system minimal inspiré du brief (cards, boutons, tableaux)
 │       └── js/
 │           ├── supabaseClient.js # Client Supabase mutualisé (createClient via CDN)
 │           ├── settings.js       # Paramètres statiques (deadline, contact, clé Stripe publique)
-│           ├── main.js           # Logique catalogue : filtres, modal, calculs de prix/assurance, appels Supabase
+│           ├── main.js           # Logique catalogue : filtres, cards, stats, redirection vers la page de pré-inscription
 │           ├── admin.js          # Back-office : Auth Supabase, modules annonces/clients/support, exports
 │           ├── experiences.js    # Catalogue secondaire filtré + statistiques globales
 │           ├── tracking.js       # Page de suivi client (lookup Supabase + timeline)
 │           ├── contact.js        # Traitement du formulaire de contact côté navigateur
 │           ├── client.js         # Portail client : inscription, voyages, fidélité, messagerie
+│           ├── preinscription.js  # Page pré-inscription : authentification, options, calculs prix/assurance, insertion Supabase
 │           └── site.js           # Comportements communs (navigation responsive, liens actifs)
 ├── supabase-schema.sql      # Script SQL de référence pour la base (évènements, clients, support, fidélité)
 ├── notice.md               # Synthèse des fonctionnalités et TODO restants
@@ -42,7 +44,7 @@ Toujours aucune dépendance NPM : tout est piloté côté navigateur avec des mo
 - Navigation unifiée (menu desktop + burger mobile) reliant toutes les rubriques clés : catalogue, expériences, fonctionnement, offres entreprises, contact, suivi client et nouveau portail membre.
 - Page d’accueil premium (hero gradient, statistiques live, témoignages, CTA suivi) avec filtres instantanés connectés à Supabase, badge « organisé par EventGo » et mention du mode (`En autonomie` ou `Accompagné`).
 - Cartes évènementielles multi-jours : affichage des dates « Du… au… », progression vers le seuil, places restantes, timeline programme (itinéraires Supabase) et indicateur de supervision.
-- Modal de pré-inscription retravaillée (double colonne) regroupant plans, transports, ramassages, nuitées et add-ons, avec récapitulatif dynamique intégrant l’assurance annulation partielle (25%) ou totale (35%) et l’activation du programme de fidélité.
+- Page de pré-inscription dédiée (double colonne) regroupant plans, transports, ramassages, nuitées et add-ons, avec récapitulatif dynamique intégrant l’assurance annulation partielle (25%) ou totale (35%) et l’activation du programme de fidélité.
 - Garde-fou Auth Supabase : connexion / création de compte obligatoire avant toute pré-inscription, email pré-rempli depuis le profil client.
 - Contrôle hCaptcha obligatoire avant soumission (token stocké pour vérification serveur) et rappel que seul EventGo publie des départs officiels.
 - Écriture directe dans `pre_registrations` (statut `pending`) incluant `user_id`, assurance choisie, montant de l’assurance et option fidélité, puis rafraîchissement des jauges pour refléter la progression en temps réel.
