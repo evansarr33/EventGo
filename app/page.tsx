@@ -210,6 +210,7 @@ export default function HomePage() {
               Données personnelles
             </Link>
           </div>
+          <p className="text-xs text-slate-400">© {new Date().getFullYear()} EventGo. Tous droits réservés.</p>
         </div>
       </footer>
     </div>
