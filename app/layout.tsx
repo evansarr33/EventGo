@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
+import { Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
+const sourceSans = Source_Sans_3({
+  subsets: ["latin"],
+  weight: ["300", "400", "600", "700"],
+  variable: "--font-source-sans"
+});
+
 export const metadata: Metadata = {
-  title: "EventGo — Le goût du voyage partagé",
+  title: "Plateforme des médiateurs académiques",
   description:
-    "EventGo organise des événements au départ de Bordeaux et coordonne transport, billets et options pour des groupes enthousiastes."
+    "Saisissez et suivez les rapports de médiation de l’Éducation nationale dans un environnement sécurisé et conforme aux standards de l’administration française."
 };
 
 export default function RootLayout({
@@ -14,7 +21,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body className={`${sourceSans.className} bg-republique-50 text-slate-900 antialiased`}>{children}</body>
     </html>
   );
 }
